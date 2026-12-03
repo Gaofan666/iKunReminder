@@ -89,6 +89,8 @@ const DIAG = (function () {
     if (a.indexOf('--diag-ppshot3=') === 0) out.ppshot3 = a.slice('--diag-ppshot3='.length);
     /* 同上：在「收到意见：重投」之后的卡片（徽章/元信息）截一张 */
     if (a.indexOf('--diag-ppshot4=') === 0) out.ppshot4 = a.slice('--diag-ppshot4='.length);
+    /* 同上：交了返修稿之后（徽章应变「已返修」）截一张 */
+    if (a.indexOf('--diag-ppshot5=') === 0) out.ppshot5 = a.slice('--diag-ppshot5='.length);
     /* 性能测试专用（正式运行不带这些参数，零影响） */
     if (a === '--perf-sample') out.perfSample = true;
     /* --diag-arxiv-hold：自检时把程序留着不退出（配合外面用真鼠标点气泡） */
@@ -1016,12 +1018,30 @@ function createWindow() {
               ' 摘要:P.row("收到意见")?P.row("收到意见").textContent.indexOf("返修截止")>=0:false,' +
               ' 列表倒计时:P.due()};})()');
 
-            /* ⑤ 编辑同一条（按名字找到）→ 填「提交返修稿」→ 应该不再报警 */
+            /* ⑤ 编辑同一条（按名字找到）→ 填「提交返修稿」→ 应该不再报警；
+               而且**卡片状态要跟着走**：以前会一直停在「大修 <收到意见那天>」，
+               明细里却写着「已于某日提交」，看着像什么都没做（用户反馈）。 */
             SM['5-交掉这轮'] = await jp(
               '(function(){var P=window.__pp;P.openRow("收到意见：大修");' +
               'P.set("ppOpSubmit",P.day(0));P.ok();' +
-              'return {待返修:P.waiting(),列表上没报警:P.due()==="",' +
-              ' 摘要写了已交:P.row("收到意见：大修").textContent.indexOf("已于")>=0};})()');
+              'var out={待返修:P.waiting(),列表上没报警:P.due()==="",' +
+              ' 摘要写了已交:P.row("收到意见：大修").textContent.indexOf("已于")>=0};' +
+              'out.状态是已返修=(P.st()==="resubmitted");' +
+              'out.徽章是已返修=(P.badge()==="已返修");' +
+              'var meta=document.querySelector("#paperList .pp-meta");' +
+              'var mt=meta?(meta.textContent||""):"";' +
+              'out.元信息写着已返修=(mt.indexOf("已返修")>=0);' +
+              /* meta 里的日期用的是「11月15日」这种格式，不是 YYYY-MM-DD */
+              'var dd=P.day(0).split("-");' +
+              'var exp="已返修 "+Number(dd[1])+"月"+Number(dd[2])+"日";' +
+              'out.元信息日期是交稿那天=(mt.indexOf(exp)>=0);' +
+              'out.仍算进行中=(window.PAPERS._open(P.p())===true);' +
+              'return out;})()');
+            /* 人工核对用：此刻卡片应该是「已返修」徽章 + 「已返修 <交稿那天>」 */
+            if (DIAG.ppshot5) {
+              await new Promise(function (r) { setTimeout(r, 450); });
+              try { fs.writeFileSync(DIAG.ppshot5, (await win.capturePage()).toPNG()); } catch (e) { }
+            }
 
             /* ⑥ 再来一轮：小修 + 返修截止已经过期(-3)、也没交 → 应该标红报警 */
             SM['6-小修过期未交'] = await jp(
@@ -1569,13 +1589,27 @@ function createWindow() {
               'document.getElementById("ppTitle").value="【冒烟】状态归属";' +
               'var mp=document.getElementById("ppModePrep");if(mp)mp.click();' +
               'document.getElementById("paperSave").click();' +
-              'P.add("submitted");P.ok();P.add("accept");P.ok();' +
+              'P.add("submitted");P.ok();' +
+              /* 时长那行：没走到终态写「（进行中）」；接收之后要改成「共 X 天」（用户反馈） */
+              'var durText=function(){' +
+              ' var btn=document.querySelector("#paperList .pp-detail [data-role=timeline]");' +
+              ' if(!btn)return "(没找到按钮)";btn.click();' +
+              ' var el=document.querySelector("#ppTimelineOverlay .pp-tl-dur");' +
+              ' var s=el?(el.textContent||""):"";' +
+              ' var c=document.getElementById("ppTlClose");if(c)c.click();return s;};' +
+              'var out={};' +
+              'out.还没接收_时长写进行中=(durText().indexOf("进行中")>=0);' +
+              'P.add("accept");P.ok();' +
               'var q=null;window.PAPERS._data().forEach(function(x){if((x.title||"").indexOf("状态归属")>=0)q=x;});' +
               'if(!q)return {没建出:true};' +
               'var st=function(){return window.PAPERS._status(q).id;};' +
               'var op=function(){return window.PAPERS._open(q);};' +
               'var mf=function(f){return window.PAPERS._match(q,f);};' +
-              'var out={只接收_主状态是接收:st()==="accepted",只接收_不算进行中:op()===false,只接收_在接收筛选里:mf("accepted")===true};' +
+              'out.只接收_主状态是接收=(st()==="accepted");' +
+              'out.只接收_不算进行中=(op()===false);' +
+              'out.只接收_在接收筛选里=(mf("accepted")===true);' +
+              'out.接收后_时长改成共=((function(){var s=durText();return s.indexOf("共")>=0;})());' +
+              'out.接收后_时长不再写进行中=((function(){var s=durText();return s.indexOf("进行中")<0;})());' +
               'P.add("proof");P.ok();' +
               'out.校稿未交_主状态是校稿=(st()==="proof");' +
               'out.校稿未交_算进行中=(op()===true);' +
@@ -1597,7 +1631,10 @@ function createWindow() {
               'out.加了见刊_仍在接收筛选里=(mf("accepted")===true);' +
               'P.add("index");P.ok();' +
               'out.加了检索_主状态是检索=(st()==="indexed");' +
-              'return out;})()');
+              /* 最后一条是「检索」（本身不是终态）—— 时长也不能退回「进行中」 */
+              'out.检索后_时长仍是共=((function(){var s=durText();return s.indexOf("共")>=0&&s.indexOf("进行中")<0;})());' +
+              /* 回传前过一遍 JSON：只留纯值，避免某个字段是 DOM/函数导致「could not be cloned」 */
+              'return JSON.parse(JSON.stringify(out));})()');
 
             /* ㉟ 「我的角色」：新增论文弹窗必须和「已投稿」详情**同一套定义**
                （7 个候选 + 能自己写）。以前这里写死成 5 项下拉，少了「共同通讯」「三作」，

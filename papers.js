@@ -78,7 +78,7 @@
   /* 拒稿原因：给几个常见的候选，也可以自己写（写什么就显示什么）*/
   var REASONS = ['创新性不足', '与期刊范围不符', '工作量 / 实验不够充分', '方法或分析有缺陷',
     '结果不够显著', '英文表达问题', '编辑直接拒（未送外审）', '建议改投其他期刊'];
-  var OPEN_STATES = { preparing: 1, submitted: 1, editorReview: 1, review: 1, awaitingDecision: 1, major: 1, minor: 1, resubmit: 1 };
+  var OPEN_STATES = { preparing: 1, submitted: 1, editorReview: 1, review: 1, awaitingDecision: 1, major: 1, minor: 1, resubmit: 1, resubmitted: 1 };
   /* 接收之后的那几个状态都算「已接收」这个大类：接收 / 校稿 / 见刊 / 检索 ——
      这样筛选「接收」时，已经走到校稿或已见刊的论文也能一起看到（用户要求）。 */
   var ACCEPTED_STATES = { accepted: 1, proof: 1, published: 1, indexed: 1 };
@@ -169,22 +169,31 @@
   function evById(p, eid) { return ((p && p.events) || []).filter(function (x) { return x.id === eid; })[0]; }
 
   /* 当前状态：按录入顺序，最后一条带状态的条目说了算。
-     ⚠️ 两个特例（用户明确要求）：
+     ⚠️ 三个特例（用户明确要求）：
      1. 「校稿」只在**还没交稿**时才算当前状态 —— 交了稿，这一环就过去了，
         主状态退回「接收」（而不是永远停在「校稿」）；
-     2. 「见刊」「检索」是独立状态，做到哪一步就显示哪一步（加了见刊就显示见刊）。 */
+     2. 「见刊」「检索」是独立状态，做到哪一步就显示哪一步（加了见刊就显示见刊）；
+     3. 收到意见（大修/小修）**交了返修稿**之后，状态变成「已返修」、日期取交稿那天 ——
+        以前会一直停在「小修 <收到意见那天>」，卡片看着像什么都没做（用户反馈）。 */
   function statusOfPaper(p) {
     var st = 'preparing', lastAt = 0;
     byCreated(p).forEach(function (e) {
       var d = evOf(e.type);
       var s = d.opinion ? ((kindOf(D(e).kind) || {}).state || null) : d.state;
       if (e.type === 'proof' && resolveDeadline(p, e).done) s = null;
+      /* 返修稿交出去了：这一轮不再是「待返修」，状态和日期都跟着交稿那天走 */
+      if (e.type === 'opinion' && +D(e).submitAt > 0) {
+        st = 'resubmitted';
+        lastAt = +D(e).submitAt;
+        return;
+      }
       if (s) { st = s; lastAt = evAt(e); }
     });
     return { id: st, at: lastAt };
   }
   function statusName(id) {
     if (id === 'preparing') return '准备中';
+    if (id === 'resubmitted') return '已返修';
     for (var i = 0; i < EVENTS.length; i++) if (EVENTS[i].state === id) return EVENTS[i].name;
     for (var j = 0; j < KINDS.length; j++) if (KINDS[j].state === id) return KINDS[j].name;
     return id;
@@ -193,6 +202,7 @@
     if (id === 'major') return '#E8B843';
     if (id === 'minor') return '#6FB56B';
     if (id === 'resubmit') return '#C98A3A';
+    if (id === 'resubmitted') return '#5FA88C';
     if (id === 'accepted') return '#3F9E6E';
     if (id === 'rejected') return '#D9534F';
     if (id === 'withdrawn') return '#9B8EA8';
@@ -633,7 +643,7 @@
     var items = [{ id: 'open', name: '进行中' }, { id: 'all', name: '全部' }];
     /* ⚠️ 这里**只出这几个按钮**：校稿/见刊/检索不单独成按钮（它们属于「接收」大类，
        单独出按钮会让总数重复计算；状态本身照旧——卡片徽章的颜色是区分的）。 */
-    ['submitted', 'editorReview', 'review', 'awaitingDecision', 'major', 'minor', 'resubmit', 'preparing', 'accepted', 'rejected', 'withdrawn'].forEach(function (st) {
+    ['submitted', 'editorReview', 'review', 'awaitingDecision', 'major', 'minor', 'resubmit', 'resubmitted', 'preparing', 'accepted', 'rejected', 'withdrawn'].forEach(function (st) {
       var n = (st === 'accepted') ? accN : (counts[st] || 0);
       if (n) items.push({ id: st, name: statusName(st) + ' ' + n });
     });
@@ -740,8 +750,14 @@
     var evs = sortedEvents(p).filter(function (e) { return +evAt(e) > 0; });
     if (!evs.length) return null;
     var first = evs[0], last = evs[evs.length - 1];
-    var ended = !!evOf(last.type).final;
-    var total = days(midnight(+evAt(first)), midnight(ended ? +evAt(last) : Date.now()));
+    /* 「结束」= 走到过终态（接收 / 拒稿 / 撤稿），**不是**看最后一条事件的类型：
+       接收之后还会加校稿 / 见刊 / 检索，那些条目本身不带 final，按老逻辑就永远写「（进行中）」
+       （用户截图：已经「接收」、甚至已经「检索」的论文，时长还标着进行中）。
+       结算日取**终态那条**的日期，而不是最后一条 —— 检索可能比接收晚好几个月。 */
+    var endAt = 0;
+    evs.forEach(function (e) { if (evOf(e.type).final) endAt = +evAt(e); });
+    var ended = endAt > 0;
+    var total = days(midnight(+evAt(first)), midnight(ended ? endAt : Date.now()));
     var sub = null, firstOp = null;
     evs.forEach(function (e) {
       if (!sub && e.type === 'submitted') sub = e;
@@ -1636,6 +1652,9 @@
     var order = [];
     EVENTS.forEach(function (e) { if (e.state && order.indexOf(e.state) < 0) order.push(e.state); });
     KINDS.forEach(function (k) { if (k.state && order.indexOf(k.state) < 0) order.push(k.state); });
+    /* 兜底：还有「推导出来的」状态（比如「已返修」）不在这两份定义里 —— 也补进章节，
+       否则这些论文会整篇漏导出。以后再加派生状态也不用改这里。 */
+    Object.keys(groups).forEach(function (st) { if (order.indexOf(st) < 0) order.push(st); });
     order.forEach(function (st) {
       var arr = groups[st];
       if (!arr || !arr.length) return;
