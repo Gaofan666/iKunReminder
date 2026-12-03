@@ -1,21 +1,27 @@
 {
-  "version": "4.7.7",
-  "releaseDate": "2026-10-22T13:55:13.241Z",
-  "notes": "## iKunReminder v4.7.7\n\n### 🐛 紧急修复：v4.7.6 安装版科研动态页面失效（关键词空白 / 保存无反应）\n- **现象**：升级 4.7.6 后，「科研动态 → 抓取条件」里关键词列表显示为空、\n  输入后点「添加」没反应、「全部条件」按钮点不中。\n- **原因**：4.7.6 新增的多来源检索模块文件（schol-sources.js）漏加进了\n  安装包的打包清单 —— 开发环境有源文件所以测试全过，但安装版里这个\n  文件不存在，整个科研模块一启动就报错瘫痪。\n- **影响范围**：只影响「科研动态」页面；论文数据**没有任何丢失**\n  （数据库里关键词、论文、评论、评分都完好），升级到 4.7.7 打开后\n  一切自动恢复。\n- **修复**：\n  1. 打包清单补上缺失文件；\n  2. 加了防呆检查：今后构建时若发现打包清单里的文件没进安装包，\n     构建直接失败，不再可能发出这种坏包；\n  3. 加了降级保护：就算极端情况下文件再缺失，科研模块也会退化成\n     纯 arXiv 模式继续工作，而不是整个瘫掉。\n\n### 升级说明\n- 从 4.7.6 直接覆盖安装即可，无需任何手动操作。\n- 4.7.6 的多来源检索功能（OpenAlex / Crossref / Europe PMC / Semantic Scholar）\n  在本版本完整可用。\n",
-  "size": 121937660,
-  "sha512": "d3YRYa7TkwrJkmnGR4G7AoR9C3g6uMUqNx/XmfZqgVwZldZ+67Mj9/JNSC0x6YA1RquVv0+N9ctLad0fCkxkGQ==",
+  "version": "4.7.10",
+  "releaseDate": "2026-11-12T12:01:51.480Z",
+  "notes": "## iKunReminder v4.7.10\n\n### 🐛 修复：科研论文抓取的两大问题\n\n**1. 很多论文链接点不开**\n- **原因**：之前「打开原文」只放行 arxiv.org 链接。多来源检索上线后，\n  OpenAlex / Crossref / Europe PMC 抓来的论文走的是 doi.org、出版商官网等\n  其他域名，全被拦截了——点了没反应。\n- **修复**：放行两类链接——\n  - 学术聚合站白名单：arxiv.org / doi.org / OpenAlex / Europe PMC /\n    Semantic Scholar / PubMed / bioRxiv / medRxiv；\n  - 这篇论文在库里登记过的原文页面和 PDF 链接（出版商域名千奇百怪，\n    用「论文自己带的链接」放行，既能打开又不会变成任意网址直通车）。\n- 另外 Crossref 给的 PDF 链接常是出版商的机器接口（打开就 403），\n  现在点标题优先打开原文页面。\n\n**2. 一堆论文标题是「Introduction」「Index」这种**\n- **原因**：OpenAlex / Crossref 会把书的目录、前言、版权页、索引这些\n  「非论文条目」也索引进检索结果，标题就是 Introduction / Index / References。\n- **修复**：抓取时直接过滤掉这类条目（按标题精确识别 + 按记录类型拦截）；\n  已经抓进列表里的老垃圾条目，升级后启动时自动清理。\n\n### 其他\n- 升级后首次启动会自动清一遍旧列表里的非论文条目，无需手动删除。\n\n> 升级提示：从 v4.7.9 起，Gitee 源的更新默认走**增量更新**（只下约 5MB\n> 程序本体，不再下 116MB 全量包）。本次 v4.7.9 → v4.7.10 就是第一次增量升级，\n> 试试「检查更新」的速度吧。\n",
+  "size": 121941552,
+  "sha512": "OSssNCSbAZ1EtkfsDN+Tg6lTh52sUQUSoioOsqz3K003ZzTdecA6MbkcyB2socs4V7692oGA494z++Lxz7o6Kg==",
   "parts": [
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.7/iKunReminder-setup-v4.7.7.exe.part1",
-      "size": 60968830,
-      "sha512": "VJVVuiPm6163W+nMAo5HqbzacFbvhrcr3a4JnXQlbFgawc2Dxppy1nF+CaWi28OH5/6tpmYLnTlpYIsGlld7ew==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.10/iKunReminder-setup-v4.7.10.exe.part1",
+      "size": 60970776,
+      "sha512": "Y3itsMLTENunIWu8dtFw4lQ2toWxWZqySCEZaDA9F4GqfGvR6lGRbGkWm0x7e/tL4WYyn/eeUfX65nGzAxEUcg==",
       "index": 1
     },
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.7/iKunReminder-setup-v4.7.7.exe.part2",
-      "size": 60968830,
-      "sha512": "P88tQDXiZxW7Yt5Or4s2zZ7e4xlqEjr3s2jjvRPjKo7npITKem/ITvTg5qLZSdriAYhnu65Zx+Pni6A2f/6+Jw==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.10/iKunReminder-setup-v4.7.10.exe.part2",
+      "size": 60970776,
+      "sha512": "KWp/0bP4Kg7yYl7Ma1XN1iNDaCNecdgDCa2IAY/XEAHMPQZA5XELkS4LnkrOVvw4p1n+tUH8HvIRmKnpH1sZAA==",
       "index": 2
     }
-  ]
+  ],
+  "asar": {
+    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.10/iKunReminder-v4.7.10-asar-update.asar",
+    "size": 5498073,
+    "sha256": "ba165a30374a3157ae7f7008b8ffaa20184fdcfb017f9a80030beab4865dba36",
+    "runtime": "44.3.0"
+  }
 }
