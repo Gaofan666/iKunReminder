@@ -652,6 +652,16 @@ mark.ax-hit{
 }
 .upd-btns{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
 
+/* 更新源三选一：自动 / GitHub / Gitee。选中态跟系统主题色走，
+   未选中的就是普通按钮。 */
+.upd-src-row{display:flex;gap:8px;flex-wrap:wrap}
+.upd-src{min-width:96px;justify-content:center}
+.upd-src.on{
+  color:#fff;background:var(--lake);border-color:var(--lake);
+  box-shadow:0 2px 8px rgba(62,154,168,.30);
+  font-weight:600;
+}
+
 /* ---------- 设置页：一键摸鱼 ---------- */
 .set-label{margin:0 0 9px;font-size:15px;font-weight:600;color:var(--text)}
 

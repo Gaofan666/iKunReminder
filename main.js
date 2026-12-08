@@ -9470,6 +9470,7 @@ let updateInfo = null;            // { version, releaseNotes, releaseDate }
 let updatePercent = 0;
 let updateError = '';
 let updateAutoCheck = true;
+let updateSourceMode = 'auto';    // 用户选的更新源：auto=测速选最快 | github | gitee（用户在设置里挑）
 let updateTimer = null;
 let updateNextDelay = UPDATE_FIRST_DELAY;
 let updateManual = false;         // 这次检查是不是用户手点的（后台查到的才弹托盘气泡）
@@ -9482,13 +9483,14 @@ function loadUpdatePref() {
     const o = JSON.parse(fs.readFileSync(updatePrefFile(), 'utf8').replace(/^\uFEFF/, ''));
     if (o && typeof o.autoCheck === 'boolean') updateAutoCheck = o.autoCheck;
     if (o && typeof o.lastSource === 'string') updateLastGood = o.lastSource;
+    if (o && ['auto', 'github', 'gitee'].indexOf(o.sourceMode) >= 0) updateSourceMode = o.sourceMode;
   } catch (e) { /* 首次运行没这个文件，用默认值 */ }
 }
 
 function saveUpdatePref() {
   try {
     fs.writeFileSync(updatePrefFile(),
-      JSON.stringify({ autoCheck: updateAutoCheck, lastSource: updateLastGood }, null, 2), 'utf8');
+      JSON.stringify({ autoCheck: updateAutoCheck, lastSource: updateLastGood, sourceMode: updateSourceMode }, null, 2), 'utf8');
   } catch (e) { }
 }
 
@@ -9855,6 +9857,7 @@ function updateSnapshot() {
     devMode: !app.isPackaged,
     currentVersion: app.getVersion(),
     autoCheck: updateAutoCheck,
+    sourceMode: updateSourceMode,
     percent: updatePercent,
     error: updateError,
     available: updateInfo ? String(updateInfo.version || '') : '',
@@ -9990,6 +9993,18 @@ async function checkUpdate(manual) {
     return a.ms - b.ms;
   });
 
+  /* 用户在设置里固定了更新源（不是「自动」）：只用他选的那个，
+     连不上就明说，让用户自己决定换不换 —— 不偷偷回退，避免「明明选了 Gitee 却走了 GitHub」的困惑 */
+  if (updateSourceMode !== 'auto' && !usable.some(function (p) { return p.id === updateSourceMode; })) {
+    const lbl = (UPDATE_SOURCES.filter(function (s) { return s.id === updateSourceMode; })[0] || {}).label || updateSourceMode;
+    updateState = 'error';
+    updateError = '你固定的更新源「' + lbl + '」连不上。可以把设置里的「更新源」换回「自动」—— 两个源谁快走谁。';
+    diagLog('update-source-fixed-unreachable', { mode: updateSourceMode, probes: updateSourceTried });
+    pushUpdate();
+    return updateSnapshot();
+  }
+  const usableOrdered = updateSourceMode === 'auto' ? usable : usable.filter(function (p) { return p.id === updateSourceMode; });
+
   if (!usable.length) {
     updateState = 'error';
     updateError = '两个更新源都连不上（GitHub 和 Gitee 都试过了），检查一下网络';
@@ -9999,7 +10014,7 @@ async function checkUpdate(manual) {
 
   /* 2) 依次尝试，成功即定；失败就换下一个源 */
   let lastErr = null;
-  for (const p of usable) {
+  for (const p of usableOrdered) {
     const src = UPDATE_SOURCES.filter(function (s) { return s.id === p.id; })[0];
     try {
       if (src.kind === 'github') await checkViaGitHub();
@@ -10007,7 +10022,7 @@ async function checkUpdate(manual) {
       updateSourceId = p.id;
       updateLastGood = p.id;
       saveUpdatePref();
-      diagLog('update-source', { used: p.id, probes: updateSourceTried });
+      diagLog('update-source', { used: p.id, mode: updateSourceMode, probes: updateSourceTried });
       /* 3) 再用「发布页 API」核一遍最新版本号，取两者里更新的那个。
          为什么非要这一步：仓库里那份 update/latest.json 是给 Gitee 源用的，
          可能被 CDN 缓存住；万一缓存停留在上一个版本，用户就会觉得
@@ -10209,6 +10224,17 @@ ipcMain.handle('update-set-auto-check', (e, on) => {
   if (updateAutoCheck) scheduleUpdateCheck(); else clearTimeout(updateTimer);
   pushUpdate();
   return updateAutoCheck;
+});
+/* 设置里选更新源：auto=每次测速选最快 | github | gitee。
+   只改偏好，不影响正在进行的更新；下一次「检查更新」起生效。 */
+ipcMain.handle('update-set-source', (e, mode) => {
+  const m = String(mode || '');
+  if (['auto', 'github', 'gitee'].indexOf(m) < 0) return updateSourceMode;
+  updateSourceMode = m;
+  saveUpdatePref();
+  diagLog('update-source-set', { mode: m });
+  pushUpdate();
+  return updateSourceMode;
 });
 
 /* ============================================================ 一键摸鱼（老板键）

@@ -953,6 +953,8 @@
     btnUpdPage: $('#btnUpdPage'),
     btnUpdInstall: $('#btnUpdInstall'),
     chkUpdAuto: $('#chkUpdAuto'),
+    updSrcBox: $('#updSrcBox'),
+    updSrcDesc: $('#updSrcDesc'),
     /* 一键摸鱼 */
     chkMoyu: $('#chkMoyu'),
     moyuKey: $('#moyuKey'),
@@ -4487,6 +4489,23 @@
     if (el.updCur) el.updCur.textContent = 'v' + String(s.currentVersion || '').replace(/\.0$/, '');
     if (el.chkUpdAuto) el.chkUpdAuto.checked = !!s.autoCheck;
 
+    /* 更新源三选一的选中态（auto / github / gitee）。
+       检查过程中固定源连不上时，主进程的报错里已经带了指引，这里不重复说。 */
+    if (el.updSrcBox) {
+      const mode = (s.sourceMode === 'github' || s.sourceMode === 'gitee') ? s.sourceMode : 'auto';
+      Array.prototype.forEach.call(el.updSrcBox.querySelectorAll('.upd-src'), function (b) {
+        b.classList.toggle('on', b.getAttribute('data-src') === mode);
+      });
+    }
+    if (el.updSrcDesc) {
+      const mode = (s.sourceMode === 'github' || s.sourceMode === 'gitee') ? s.sourceMode : 'auto';
+      el.updSrcDesc.textContent = mode === 'auto'
+        ? '自动：每次检查前先给两个源测速，走最快能用的那个（推荐）。GitHub 支持「只下变化部分」的差分更新，小版本往往只下几 MB；Gitee 没有差分、只能整包下载，但国内直连更稳。'
+        : (mode === 'github'
+          ? '固定用 GitHub：有差分更新（小版本只下几 MB）。GitHub 连不上时更新会失败 —— 到时候可以换回「自动」。'
+          : '固定用 Gitee：国内直连最稳，但没有差分、整包下载比 GitHub 大得多（增量更新照常可用）。连不上时更新会失败 —— 可以换回「自动」。');
+    }
+
     const meta = (s.state === 'unsupported' && s.devMode)
       ? { txt: '开发模式', cls: '' }
       : (UPD_TEXT[s.state] || { txt: s.state, cls: '' });
@@ -4641,6 +4660,19 @@
           e.target.checked = !!real;
           setCaption(real ? '已开启自动检查更新' : '已关闭自动检查更新（仍可手动点「检查更新」）');
         }).catch(function () { e.target.checked = !want; });
+      });
+    }
+
+    if (el.updSrcBox) {
+      el.updSrcBox.addEventListener('click', function (e) {
+        const b = e.target.closest('.upd-src');
+        if (!b || !native.updateSetSource) return;
+        const want = b.getAttribute('data-src');
+        native.updateSetSource(want).then(function (real) {
+          setCaption(real === 'auto'
+            ? '更新源：自动 —— 每次检查都走最快的源'
+            : '更新源已固定为 ' + (real === 'github' ? 'GitHub' : 'Gitee') + '，下次检查更新起生效');
+        }).catch(function () { });
       });
     }
 

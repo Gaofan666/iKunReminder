@@ -471,6 +471,17 @@
       <p class="set-desc">开着的话，启动 8 秒后自动查一次，之后每 6 小时查一次（查到了只用托盘气泡提一句，不打扰你）。
         关掉之后就只剩上面的「检查更新」按钮能查。</p>
     </div>
+    <div class="set-row">
+      <p class="set-label">更新源</p>
+      <div class="upd-src-row" id="updSrcBox">
+        <button class="btn sm upd-src" data-src="auto" type="button">⚡ 自动</button>
+        <button class="btn sm upd-src" data-src="github" type="button">GitHub</button>
+        <button class="btn sm upd-src" data-src="gitee" type="button">Gitee</button>
+      </div>
+      <p class="set-desc" id="updSrcDesc">自动：每次检查前先给两个源测速，走最快能用的那个（推荐）。
+        GitHub 支持「只下变化部分」的差分更新，小版本往往只下几 MB；Gitee 没有差分、只能整包下载，
+        但国内直连更稳。固定选了某一个源后就只用它——连不上会直接告诉你，不会偷偷换。</p>
+    </div>
     <div class="set-row" id="updNoteRow" hidden>
       <p class="set-label">本次更新内容</p>
       <div class="upd-note" id="updNote"></div>
