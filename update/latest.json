@@ -1,27 +1,27 @@
 {
-  "version": "4.7.11",
-  "releaseDate": "2026-12-07T02:44:14.896Z",
-  "notes": "# iKunReminder v4.7.11\n\n本版本来自协作者 @Lyan-ing 的 PR #9，聚焦「我的论文」检索证明与状态体验。\n\n## 🆕 检索证明附件\n\n- 「我的论文」的「**检索**」状态可以存**检索证明**：图片、截图或 PDF 通知函都行，一次能选多个。\n- 检索证明在「检索」的详细信息里管理：图片点开看大图、PDF 用系统阅读器打开；每份都能「**另存**」到你挑选的位置；删之前会先问一句。\n- 「论文完整信息」右上角新增「**📎 检索证明 N**」按钮 —— 默认收起，点开才在下方小窗里看，不占界面空间。\n\n## 🔧 状态逻辑修复\n\n- 「重投」独立成状态，不再冒充「已投稿」。\n- 已接收 / 拒稿 / 撤稿后，时长不再显示「（进行中）」。\n\n## 👥 角色选项统一\n\n- 新增论文时的「**我的角色**」与「已投稿」完全一致：一作 / 共同一作 / 通讯作者 / 共同通讯 / 二作 / 三作 / 其他作者，也能自己写。\n\n## 🔒 隐私说明\n\n- 检索证明只存在本机（软件数据目录里的 `paper-images`），不上传；论文存档里只记文件名，不会把图片塞进存档拖慢软件。\n\n---\n\n**下载**：见下方附件（分卷压缩，全部下载后双击 `iKunReminder-setup-v4.7.11.exe` 解压安装）。\n**升级**：旧版本用户可直接安装覆盖，数据不受影响。\n",
-  "size": 121952079,
-  "sha512": "5i0tuN4poarbx7MlLtMyQTNx9lO86pUqkgmohrWMdvi2WyvS1sof9vIHD2wwI2/nCltQV837le4CayrxQYXDqQ==",
+  "version": "4.7.12",
+  "releaseDate": "2026-12-08T02:02:44.106Z",
+  "notes": "# iKunReminder v4.7.12\n\n## 📖 日记页：卡片固定高度，只在卡片里滚\n\n- 以前日记一多，往下滑动整页都在滚，**顶部导航栏跟着滚出屏幕**。\n- 现在白色卡片固定为窗口可视高度：顶栏和卡头（标题、字号调节、补写、导出按钮）永远可见，只有日记列表在卡片内部滚动。\n- 「补写某天」选中日期后，会平滑滚到那一天的卡片上（只滚列表，不再带着整页跳）。\n- 设置页的卡片也顺手做了同样的固定处理，长内容同样只在卡片内滚动。\n\n## 🔄 新增「更新源」设置（自动 / GitHub / Gitee）\n\n- **自动（默认，推荐）**：每次检查更新前先给两个源测速，走最快能用的那个。\n- **GitHub**：支持「只下变化部分」的差分更新，小版本往往只下几 MB。\n- **Gitee**：国内直连最稳；没有差分、整包下载体积大，但增量更新照常可用。\n- 固定选了某个源后就只用它，连不上会明确提示（可换回「自动」），不会偷偷换源。\n- 入口：「设置 → ⬆ 软件更新 → 更新源」。\n\n---\n\n**下载**：见下方附件（分卷压缩，全部下载后双击 `iKunReminder-setup-v4.7.12.exe` 解压安装）。\n**升级**：旧版本可直接安装覆盖，数据不受影响。\n",
+  "size": 121953656,
+  "sha512": "8V89CeHE28HsI40GHZjAWFk7jx1LFqax7YzpmlzfR+K2w+hD4ZvSGf0xrq0tx/lSeEKt/t3LXX2kIirUbjNQDg==",
   "parts": [
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.11/iKunReminder-setup-v4.7.11.exe.part1",
-      "size": 60976040,
-      "sha512": "uljvTTOfziuEVtQG9teetquTShw5LppRmbidbJiS1it18ndW/JWr3mcVfHuQvQbri3kjyCexZuWTiM7Mer/gSg==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.12/iKunReminder-setup-v4.7.12.exe.part1",
+      "size": 60976828,
+      "sha512": "7HlVfmePyJad5pC2MT8JW4tkqTEQszldm58iWfWi3mwwXaHL67kS8R+IKReGx4MBrFTLSbpBHa0CRm8k2AfwSQ==",
       "index": 1
     },
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.11/iKunReminder-setup-v4.7.11.exe.part2",
-      "size": 60976039,
-      "sha512": "gTUV5PXYhrnVM9VPJhoKcx18CnWK82M1nvQzwbE/3gxrmJO8W6thb8cn4N1tUSC+4meYElc7Vj5LBgjtFVaJcg==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.12/iKunReminder-setup-v4.7.12.exe.part2",
+      "size": 60976828,
+      "sha512": "eWK4jaqYvN2Sw8AbVEfbkG9YwfYLsf/PQQs4kUy7VsTcHPVsPUOQoalmZJ1qxZgvd1V4ZNj1/sCnMW0iDH9v9w==",
       "index": 2
     }
   ],
   "asar": {
-    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.11/iKunReminder-v4.7.11-asar-update.asar",
-    "size": 5544360,
-    "sha256": "298c879e6c4e069307151da2e82c9d4d4b1876125734c94a14c5ffa25502f045",
+    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.12/iKunReminder-v4.7.12-asar-update.asar",
+    "size": 5550832,
+    "sha256": "e6d883f746e3303f1de293daa5138dbc7e5cbc4058f06ca70ea8cfa07bd290d5",
     "runtime": "44.3.0"
   }
 }
