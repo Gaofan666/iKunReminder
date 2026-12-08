@@ -3444,8 +3444,16 @@
     diaryEditKey = key;
     renderDiary();
     const item = el.diaryList.querySelector('.diary-item[data-key="' + key + '"]');
-    if (item && item.scrollIntoView) {
-      try { item.scrollIntoView({ block: 'center' }); } catch (e) { }
+    /* 只在日记列表内滚动定位。不能用 scrollIntoView：它会一路滚到 body，
+       把整页（连标题栏）都推上去 —— 页面-fit 之后 body 多滚 1px 都是白动。 */
+    if (item && el.diaryList) {
+      try {
+        const cs = (typeof contentScale === 'number' && contentScale > 0) ? contentScale : 1;
+        const lr = el.diaryList.getBoundingClientRect();
+        const ir = item.getBoundingClientRect();
+        /* rect 是缩放后的视觉坐标，scrollTop 是布局坐标：差值要除回缩放比 */
+        el.diaryList.scrollTop += (ir.top + ir.height / 2 - lr.top - lr.height / 2) / cs;
+      } catch (e) { }
     }
     const ta = item ? item.querySelector('.diary-edit') : null;
     if (ta) { try { ta.focus(); } catch (e) { } }
