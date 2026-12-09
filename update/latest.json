@@ -1,27 +1,32 @@
 {
-  "version": "4.7.13",
-  "releaseDate": "2026-12-08T02:31:24.604Z",
-  "notes": "## iKunReminder v4.7.13\n\n### 🧹 设置页：精简桌面日历设置\n\n- 删掉了设置页「📅 桌面日历」卡里重复的「显示桌面日历」开关和说明文字。\n- 桌面日历的开关入口不变，还是这两处：\n  - 主界面 🐣 桌面宠物 那一行的「📅 桌面日历」勾选框\n  - 托盘菜单\n- 纯界面精简，无功能改动。\n\n### 📥 下载\n\n- 安装包分卷：`iKunReminder-setup-v4.7.13.exe.part1 / part2`（下载后双击 part1 安装）\n- 从 v4.7.12 及以上版本升级：应用内点「检查更新」，走增量更新只需下载约 5MB，不用整包下载\n",
-  "size": 121953664,
-  "sha512": "Ef97JJoDOpc7uGaiWFZAFYqYf/BECcX7AvkE1arwA6x8kr6Dz37xJViJDhHHq3f1PJMCFypmIBd6lP1NUr6wmA==",
+  "version": "4.8.0",
+  "releaseDate": "2026-12-09T08:11:54.433Z",
+  "notes": "## iKunReminder v4.8.0\n\n### 🐱 全新功能：打字猫模式（键鼠同步桌宠）\n\n桌宠可以切换成一只**打字小黑猫**：你敲键盘它也跟着敲、鼠标移到哪它看到哪、\n伸爪按住你的鼠标、按下的键帽会亮起并有按键气泡上浮，还带打字音效。\n（基于开源项目 [KuroCat](https://github.com/qianyiai/KuroCat) 的 2D 引擎，MIT 协议）\n\n**入口**：桌面宠物 / 托盘菜单 →「🐱 打字猫模式」勾选即换，再点切回小鸡。\n- 打字猫模式下「宠物大小」三档照样可用（对应猫+键盘场景的三种缩放）\n- 「🙈 打字猫隐私模式」：只拍键不显示具体键位，输入密码时开着更安心\n- 打字音效跟「宠物音效」开关走\n\n### ⬆️ 更新机制升级\n\n- 新版包含原生键盘钩子模块，增量更新包现在会附带 **unpacked 补丁**，\n  从 v4.7.13 及更早版本升级依然可以走增量（asar + unpacked 补丁包一起换），\n  只需下载约 5MB + 补丁包，不用整包下载。\n\n### 📥 下载\n\n- 安装包分卷：`iKunReminder-setup-v4.8.0.exe.part1 / part2`（下载后双击 part1 安装）\n- 从 v4.7.13 及以上升级：应用内点「检查更新」走增量\n",
+  "size": 122516023,
+  "sha512": "gnohzYq4COS1gNkn2p6K85en6HbnDbBeVKP+FaarISGq3CSNWAwcFuvA0pVkfQfAP0JGeNHA+mAYL9hQRN9tZg==",
   "parts": [
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.13/iKunReminder-setup-v4.7.13.exe.part1",
-      "size": 60976832,
-      "sha512": "trJUxvsMYcPrXFR/0Xds+XperxqztzQck+IHKAR3+OxD/vLMoPBN+cMH1SlRhsKwKbLLDtuIHwn8ZbOQKi8TpQ==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8/iKunReminder-setup-v4.8.0.exe.part1",
+      "size": 61258012,
+      "sha512": "MWr5u0DHng0irKerfZA3kh5VO1dJijZzDeFX9OkyN1Q+AQh11XqGgfbL1acIZx0fHYls0Svteu43TODaPFQ+sA==",
       "index": 1
     },
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.13/iKunReminder-setup-v4.7.13.exe.part2",
-      "size": 60976832,
-      "sha512": "DGWkP5NLIs7qujlvtOi+CQ8gQwHWVhGC1Ph/p6F70dnS558slvrXN5paTI5NeplWDwQaESoy0gYc7E5gf0EMlQ==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8/iKunReminder-setup-v4.8.0.exe.part2",
+      "size": 61258011,
+      "sha512": "WJnr8rB/3nuETe6Tvo7MtL7f1dvvnfXiNqKxWJBOtKFssGyZ46ku1y6xyQumldpQcaxKUVl+boyf5rivtOwpdg==",
       "index": 2
     }
   ],
   "asar": {
-    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.7.13/iKunReminder-v4.7.13-asar-update.asar",
-    "size": 5550402,
-    "sha256": "201016a47d43396331d84c3421672ba751eba375ee71310c6ce7a3b8e32e6e5b",
-    "runtime": "44.3.0"
+    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8/iKunReminder-v4.8.0-asar-update.asar",
+    "size": 6086824,
+    "sha256": "54fe2adec19eeb25007bf43cc13f046984eeac1ad16356f65d918bfe382bbbe0",
+    "runtime": "44.3.0",
+    "unpacked": {
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8/iKunReminder-v4.8.0-asar-unpacked.zip",
+      "size": 402658,
+      "sha256": "b9bfcfc4e7f07ff4d450f6a6aaf6b8e8d3cbf5d8f1e66b6f27a3d858c2f1217b"
+    }
   }
 }
