@@ -481,12 +481,12 @@ let typecatPrivacy = false; // 打字猫隐私模式：只拍键不显示具体�
 let typecatBreed = 'black'; // 打字猫猫种：black / ragdoll / dafeiyu（引擎 setCatAppearance）
 /* 打字猫的窗口尺寸（逻辑 DIP）：引擎设计画布 420×440，按宠物大小档位给三档。
    小鸡那套 150×170 装不下「猫 + 键盘」的场景。 */
-/* 尺寸反馈（v4.8.1）：420×440 是 KuroCat 原版窗口，但用户普遍觉得太大
-   （尤其高 DPI 屏上视觉更大），三档整体缩到原版的 ~85%/~71%/~57%。 */
+/* 尺寸反馈（v4.8.2）：v4.8.1 收缩到 360/300/240 后用户仍嫌大，
+   把上一版的最小档直接当最大档用，再往下铺两档小的。 */
 const TYPECAT_SIZES = {
-  max: { w: 360, h: 378 },
-  mid: { w: 300, h: 314 },
-  min: { w: 240, h: 252 }
+  max: { w: 240, h: 252 },
+  mid: { w: 200, h: 210 },
+  min: { w: 170, h: 178 }
 };
 let petTopTimer = null;     // 「始终最前」的看门狗定时器
 /* 到点提醒正占着前台吗（提醒窗置顶显示中）。
@@ -7840,9 +7840,6 @@ function setCatBreed(b) {
    隐私模式开着时不发具体键位，只发 privacyTyping（引擎自己画「双爪盲拍」）。 */
 let kuroHookApi = null;
 let kuroHookStarting = false;
-const kuroDownKeys = new Set();
-let kuroLastMouseMoveAt = 0;
-let kuroVScreen = null;
 /* 钩子侧原始事件计数（诊断用）：kuroForward 之前就计数，能区分
    「钩子根本没收到真实事件」和「收到了但转发/映射出了问题」 */
 const kuroHookStats = {
@@ -7850,6 +7847,7 @@ const kuroHookStats = {
   unmappedKeys: 0, lastUnmapped: null,
   lastMouseMove: null
 };
+let kuroVScreen = null;
 let kuroVScreenAt = 0;
 
 function kuroVirtualScreen() {
@@ -7903,65 +7901,106 @@ function kuroForward(ev) {
   try { petWin.webContents.send('kuro-input', ev); } catch (e) { }
 }
 
+/* ------------------------------------- 打字猫的全局键鼠输入（轮询方案）
+   uiohook-napi 的底层钩子在部分机器上 start() 成功却永远收不到事件
+   （用户真机 Win11 24H2 实测：活跃使用时 10 秒 0 键 0 鼠，裸 node 也一样）。
+   改为 koffi 直调 user32 轮询：GetAsyncKeyState 查按键状态、
+   GetCursorPos 查光标位置，50Hz 定时器。
+   优点：不装全局钩子（杀软不拦）、不依赖模块实现、任何 Win10/11 都可用。
+   缺点：收不到滚轮（引擎里滚轮只影响触控板/底座旋钮的装饰反馈，舍弃）。 */
+let kuroPollTimer = null;
+let kuroPollPts = null;     // koffi 函数句柄
+
+function startKuroPoller() {
+  if (kuroPollTimer) return;
+  if (!kuroPollPts) {
+    const koffi = require('koffi');
+    const user32 = koffi.load('user32.dll');
+    kuroPollPts = {
+      keyState: user32.func('__stdcall', 'GetAsyncKeyState', 'int16', ['short']),
+      POINT: koffi.struct('KuroPOINT', { x: 'long', y: 'long' }),
+      getCursorPos: user32.func('__stdcall', 'GetCursorPos', 'int', ['_Out_ KuroPOINT *'])
+    };
+  }
+  const { keyState, getCursorPos } = kuroPollPts;
+  /* 轮询的 VK 集合 = 引擎认识的键（KURO_SCAN2VK 的值）+ 鼠标三键 */
+  const POLL_VKS = [...new Set(Object.values(KURO_SCAN2VK))];
+  const POLL_MOUSE = [[0x01, 'left'], [0x02, 'right'], [0x04, 'middle']];
+  const down = new Set();        // 当前按住的 VK
+  const heldSince = new Map();   // VK -> 上次补发 repeat 的时间
+  let lastX = null, lastY = null;
+  const pt = {};
+
+  kuroPollTimer = setInterval(function () {
+    try {
+      /* ---- 鼠标位置：动了才转发（物理像素，跟 kuroVirtualScreen 同口径） ---- */
+      if (getCursorPos(pt)) {
+        const now = Date.now();
+        if (pt.x !== lastX || pt.y !== lastY) {
+          lastX = pt.x; lastY = pt.y;
+          const vs = kuroVirtualScreen();
+          const nx = Math.max(0, Math.min(1, (pt.x - vs.x) / vs.w));
+          const ny = Math.max(0, Math.min(1, (pt.y - vs.y) / vs.h));
+          kuroHookStats.raw.mouse++;
+          /* 自检校准用：留最后一条原始坐标，核对物理像素换算 */
+          kuroHookStats.lastMouseMove = { x: pt.x, y: pt.y, nx: +nx.toFixed(3), ny: +ny.toFixed(3), vs: { x: vs.x, y: vs.y, w: Math.round(vs.w), h: Math.round(vs.h) } };
+          kuroForward({ kind: 'mouseMove', x: pt.x, y: pt.y, nx: nx, ny: ny });
+        }
+      }
+      /* ---- 鼠标按键：状态跳变 = down/up ---- */
+      for (const [vk, name] of POLL_MOUSE) {
+        const isDown = (keyState(vk) & 0x8000) !== 0;
+        const was = down.has(vk);
+        if (isDown && !was) {
+          down.add(vk);
+          kuroHookStats.raw.mouse++;
+          kuroForward({ kind: 'mouseDown', button: name });
+        } else if (!isDown && was) {
+          down.delete(vk);
+          kuroForward({ kind: 'mouseUp', button: name });
+        }
+      }
+      /* ---- 键盘：状态跳变 = down/up；长按每 450ms 补发一次 repeat ---- */
+      const now = Date.now();
+      for (const vk of POLL_VKS) {
+        const isDown = (keyState(vk) & 0x8000) !== 0;
+        const was = down.has(vk);
+        if (isDown && !was) {
+          down.add(vk);
+          heldSince.set(vk, now);
+          kuroHookStats.raw.key++;
+          if (typecatPrivacy) kuroForward({ kind: 'privacyTyping' });
+          else kuroForward({ kind: 'keyDown', vk: vk, repeat: false });
+        } else if (isDown && was) {
+          if (now - (heldSince.get(vk) || now) >= 450) {   // 长按连发（对齐原来 OS repeat 的节奏）
+            heldSince.set(vk, now);
+            if (!typecatPrivacy) kuroForward({ kind: 'keyDown', vk: vk, repeat: true });
+          }
+        } else if (!isDown && was) {
+          down.delete(vk);
+          heldSince.delete(vk);
+          if (!typecatPrivacy) kuroForward({ kind: 'keyUp', vk: vk });
+        }
+      }
+    } catch (e) { /* 单次失败不影响轮询循环 */ }
+  }, 20);
+}
+
+function stopKuroPoller() {
+  if (kuroPollTimer) { clearInterval(kuroPollTimer); kuroPollTimer = null; }
+}
+
 function startKuroHook() {
   if (kuroHookApi || kuroHookStarting) return;
   kuroHookStarting = true;
   try {
-    const { uIOhook, EventType } = require('uiohook-napi');
-    const onKeyDown = (e) => {
-      kuroHookStats.raw.key++;
-      const vk = KURO_SCAN2VK[e.keycode];
-      if (vk == null) { kuroHookStats.unmappedKeys++; kuroHookStats.lastUnmapped = e.keycode; return; }
-      const repeat = kuroDownKeys.has(vk);
-      kuroDownKeys.add(vk);
-      if (typecatPrivacy) { if (!repeat) kuroForward({ kind: 'privacyTyping' }); return; }
-      kuroForward({ kind: 'keyDown', vk: vk, repeat: repeat });
-    };
-    const onKeyUp = (e) => {
-      kuroHookStats.raw.key++;
-      const vk = KURO_SCAN2VK[e.keycode];
-      if (vk == null) return;
-      kuroDownKeys.delete(vk);
-      if (typecatPrivacy) return;
-      kuroForward({ kind: 'keyUp', vk: vk });
-    };
-    const onMouseMove = (e) => {
-      kuroHookStats.raw.mouse++;
-      const now = Date.now();
-      if (now - kuroLastMouseMoveAt < 16) return;          // ≈60Hz 上限，够顺滑又不淹 IPC
-      kuroLastMouseMoveAt = now;
-      const vs = kuroVirtualScreen();
-      const nx = Math.max(0, Math.min(1, (e.x - vs.x) / vs.w));
-      const ny = Math.max(0, Math.min(1, (e.y - vs.y) / vs.h));
-      /* 自检校准用：留最后一条原始坐标，对照虚拟屏矩形核对物理/DIP 换算 */
-      kuroHookStats.lastMouseMove = { x: e.x, y: e.y, nx: +nx.toFixed(3), ny: +ny.toFixed(3), vs: { x: vs.x, y: vs.y, w: Math.round(vs.w), h: Math.round(vs.h) } };
-      kuroForward({ kind: 'mouseMove', x: e.x, y: e.y, nx: nx, ny: ny });
-    };
-    const onMouseDown = (e) => {
-      kuroHookStats.raw.mouse++;
-      const b = KURO_MOUSE_BTN[e.button];
-      if (b) kuroForward({ kind: 'mouseDown', button: b });
-    };
-    const onMouseUp = (e) => {
-      const b = KURO_MOUSE_BTN[e.button];
-      if (b) kuroForward({ kind: 'mouseUp', button: b });
-    };
-    const onMouseWheel = (e) => {
-      kuroForward({ kind: 'mouseWheel', delta: e.rotation || 0 });
-    };
-    uIOhook.on(EventType.EVENT_KEY_PRESSED, onKeyDown);
-    uIOhook.on(EventType.EVENT_KEY_RELEASED, onKeyUp);
-    uIOhook.on(EventType.EVENT_MOUSE_MOVED, onMouseMove);
-    uIOhook.on(EventType.EVENT_MOUSE_PRESSED, onMouseDown);
-    uIOhook.on(EventType.EVENT_MOUSE_RELEASED, onMouseUp);
-    uIOhook.on(EventType.EVENT_MOUSE_WHEEL, onMouseWheel);
-    uIOhook.start();
-    kuroHookApi = { stop: () => { try { uIOhook.stop(); } catch (e) { } } };
-    diagLog('typecat-hook', { on: true });
+    startKuroPoller();
+    kuroHookApi = { stop: stopKuroPoller };
+    diagLog('typecat-hook', { on: true, mode: 'poller' });
   } catch (err) {
     diagLog('typecat-hook-error', String(err && err.message || err));
     kuroHookApi = null;
-    /* 原生钩子起不来（预编译缺失 / 被安全软件拦）→ 退回小鸡模式，别让宠物卡死 */
+    /* 输入捕获起不来（koffi 缺失 / 被安全软件拦）→ 退回小鸡模式，别让宠物卡死 */
     if (petMode === 'typecat') {
       petMode = 'chick';
       savePetPrefs();
@@ -7975,7 +8014,6 @@ function startKuroHook() {
 
 function stopKuroHook() {
   if (kuroHookApi) { kuroHookApi.stop(); kuroHookApi = null; }
-  kuroDownKeys.clear();
 }
 
 function syncKuroHook() {
