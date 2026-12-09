@@ -222,8 +222,11 @@
   bridge.onSkin(function (id) { loadSkin(id); });
   bridge.onSize(function () { applyFit(); });          // 窗口尺寸变了，重算画布
   bridge.onMode(function (m) { setMode(m); });         // 小鸡 ↔ 打字猫切换
-  bridge.onCat(function (b) {                          // 换猫（黑猫/布偶/大飞鱼）
+  bridge.onCat(function (b) {                          // 换猫（内置猫种 / 广场皮肤 id）
     if (window.kunkunKuro) window.kunkunKuro.setBreed(b);
+  });
+  bridge.onPlazaSpec(function (code, spec) {           // 广场皮肤的分层规格（按需推）
+    if (window.kunkunKuro) window.kunkunKuro.setPlazaSpec(code, spec);
   });
   bridge.onKuroPrivacy(function (on) {
     if (window.kunkunKuro) window.kunkunKuro.setPrivacy(!!on);
