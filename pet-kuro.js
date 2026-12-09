@@ -23,19 +23,80 @@
   /* 自检探针：--diag-typecat 从宠物窗里读这两个 */
   window.__kuroDiag = { received: 0 };
 
-  /* 换猫动画样式（v4.8.2）：缩小消失 → 换贴图 → 带回弹地弹回来 */
-  (function injectSwapCss() {
-    var st = document.createElement('style');
-    st.textContent =
-      '#kuro.kuro-swap-out { animation: kuroSwapOut 240ms ease-in forwards; }' +
-      '#kuro.kuro-swap-in { animation: kuroSwapIn 420ms cubic-bezier(.2,1.6,.4,1) both; }' +
-      '@keyframes kuroSwapOut {' +
-      '  to { transform: scale(0.06) rotate(10deg); opacity: 0.15; filter: blur(4px); } }' +
-      '@keyframes kuroSwapIn {' +
-      '  from { transform: scale(0.06) rotate(-10deg); opacity: 0.15; filter: blur(4px); }' +
-      '  to { transform: scale(1) rotate(0deg); opacity: 1; filter: blur(0); } }';
-    document.head.appendChild(st);
-  })();
+  /* 换猫动画（v4.8.3）：不用 CSS 类（样式表注入在部分环境会哑），
+     直接用 Web Animations API（element.animate），Chromium 原生支持必生效。
+     缩小消失 → poof 星星爆开 → 新猫带回弹地弹出来。 */
+  var breed = 'black';                 // 当前猫种（引擎还没建时先记住，enter() 里套用）
+  var swapTimer1 = null;
+  function applyBreed(b) {
+    if (engine && typeof engine.setCatAppearance === 'function') {
+      try { engine.setCatAppearance(b); } catch (e) { }
+    }
+  }
+  function poof() {
+    try {
+      var host = document.getElementById('kuro-poof');
+      if (!host) {
+        host = document.createElement('div');
+        host.id = 'kuro-poof';
+        host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:50';
+        document.body.appendChild(host);
+      }
+      host.innerHTML = '';
+      var cx = host.clientWidth / 2, cy = host.clientHeight / 2;
+      for (var i = 0; i < 8; i++) {
+        var ang = Math.PI * 2 * i / 8 + Math.random() * 0.6;
+        var dist = 44 + Math.random() * 64;
+        var size = 5 + Math.random() * 7;
+        var p = document.createElement('div');
+        p.style.cssText = 'position:absolute;left:' + (cx - size / 2) + 'px;top:' + (cy - size / 2) + 'px;width:' + size + 'px;height:' + size + 'px;border-radius:50%;background:#ffe9a8;box-shadow:0 0 8px 2px rgba(255,220,120,.85)';
+        host.appendChild(p);
+        p.animate([
+          { transform: 'translate(0,0) scale(1)', opacity: 1 },
+          { transform: 'translate(' + (Math.cos(ang) * dist).toFixed(0) + 'px,' + (Math.sin(ang) * dist).toFixed(0) + 'px) scale(0.3)', opacity: 0 }
+        ], { duration: 420 + Math.random() * 180, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' });
+      }
+      var ring = document.createElement('div');
+      ring.style.cssText = 'position:absolute;left:' + (cx - 30) + 'px;top:' + (cy - 30) + 'px;width:60px;height:60px;border-radius:50%;border:3px solid rgba(255,230,150,.9)';
+      host.appendChild(ring);
+      ring.animate([
+        { transform: 'scale(0.2)', opacity: 1 },
+        { transform: 'scale(2.4)', opacity: 0 }
+      ], { duration: 480, easing: 'ease-out', fill: 'forwards' });
+      setTimeout(function () { try { host.innerHTML = ''; } catch (e) { } }, 950);
+    } catch (e) { /* 特效失败不影响换猫 */ }
+  }
+  function swapCatAnimated(b, changed) {
+    if (!canvas) { applyBreed(b); return; }
+    try {
+      clearTimeout(swapTimer1);
+      if (canvas.__kuroSwapAnim) { try { canvas.__kuroSwapAnim.cancel(); } catch (e) { } canvas.__kuroSwapAnim = null; }
+      canvas.classList.remove('kuro-swap-out'); canvas.classList.remove('kuro-swap-in');
+      canvas.__kuroSwapAnim = canvas.animate([
+        { transform: 'scale(1) rotate(0deg)', opacity: 1 },
+        { transform: 'scale(0.08) rotate(14deg)', opacity: 0 }
+      ], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+      swapTimer1 = setTimeout(function () {
+        if (changed) applyBreed(b);                    // 点同款猫只播动画不改贴图
+        poof();
+        var a = canvas.animate([
+          { transform: 'scale(0.08) rotate(-14deg)', opacity: 0 },
+          { transform: 'scale(1.14) rotate(6deg)', opacity: 1, offset: 0.55 },
+          { transform: 'scale(0.95) rotate(-2deg)', opacity: 1, offset: 0.8 },
+          { transform: 'scale(1) rotate(0deg)', opacity: 1 }
+        ], { duration: 520, easing: 'cubic-bezier(.2,1.4,.4,1)', fill: 'forwards' });
+        canvas.__kuroSwapAnim = a;
+        a.onfinish = function () { try { a.cancel(); } catch (e) { } canvas.__kuroSwapAnim = null; };
+      }, 230);
+    } catch (e) { applyBreed(b); }
+  }
+  function setBreed(b) {
+    if (b !== 'black' && b !== 'ragdoll' && b !== 'dafeiyu') return;
+    var changed = b !== breed;
+    breed = b;
+    if (engine && active) swapCatAnimated(b, changed);
+    else applyBreed(b);
+  }
 
   /* 键盘布局（65 键）与立体声定位，进模式时设一次（老 bundle 没这个导出就跳过） */
   if (typeof K2D.setPanKeyboardLayout === 'function') K2D.setPanKeyboardLayout('65');
@@ -73,7 +134,14 @@
         if (engine) engine.onKeyUp(p.vk);
         break;
       case 'mouseMove':
-        if (engine) engine.onGlobalMouseMove(p.nx, p.ny);
+        if (engine) {
+          engine.onGlobalMouseMove(p.nx, p.ny);
+          /* 窗口内注视 + 摸猫判定：主进程算好的「光标相对宠物窗 0..1 坐标」。
+             不喂这个，引擎 cursorRel 停在默认值，眼睛被局部注视钉死不动。 */
+          if (typeof p.relX === 'number' && typeof engine.onWindowCursor === 'function') {
+            try { engine.onWindowCursor(p.relX, p.relY, !!p.overCat); } catch (e) { }
+          }
+        }
         break;
       case 'mouseDown':
         if (soundOn && engine) K2D.catAudio.playMouseDown(p.button);
@@ -130,36 +198,7 @@
 
   /* ---------------------------------------------------------- 换猫
      引擎内置猫种：black（黑猫）/ ragdoll（布偶）/ dafeiyu（大飞鱼）。
-     引擎还没建时（进模式前收到）先记住，enter() 里再套。
-     活动中切换带换猫动画：缩小消失 → 换贴图 → 回弹入场。 */
-  var breed = 'black';
-  var swapTimer1 = null, swapTimer2 = null;
-  function applyBreed(b) {
-    if (engine && typeof engine.setCatAppearance === 'function') {
-      try { engine.setCatAppearance(b); } catch (e) { }
-    }
-  }
-  function swapCatAnimated(b) {
-    if (!canvas) { applyBreed(b); return; }
-    try {
-      clearTimeout(swapTimer1); clearTimeout(swapTimer2);
-      canvas.classList.remove('kuro-swap-in');
-      canvas.classList.add('kuro-swap-out');
-      swapTimer1 = setTimeout(function () {
-        applyBreed(b);
-        canvas.classList.remove('kuro-swap-out');
-        canvas.classList.add('kuro-swap-in');
-        swapTimer2 = setTimeout(function () { canvas.classList.remove('kuro-swap-in'); }, 450);
-      }, 245);
-    } catch (e) { applyBreed(b); }
-  }
-  function setBreed(b) {
-    if (b !== 'black' && b !== 'ragdoll' && b !== 'dafeiyu') return;
-    if (b === breed) return;
-    breed = b;
-    if (engine && active) swapCatAnimated(b);
-    else applyBreed(b);
-  }
+     applyBreed / swapCatAnimated / setBreed 见文件头部的动画实现。 */
 
   window.kunkunKuro = {
     enter: enter,
