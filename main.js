@@ -2467,6 +2467,14 @@ function createWindow() {
             petWin.webContents.send('kuro-input', { kind: 'mouseMove', x: 200, y: 200, nx: 0.5, ny: 0.5 });
             petWin.webContents.send('kuro-input', { kind: 'mouseDown', button: 'left' });
             petWin.webContents.send('kuro-input', { kind: 'mouseUp', button: 'left' });
+            /* 眼动喂食断言：带 relX/relY 的 mouseMove 应被喂进引擎 onWindowCursor
+               （cursorRel 不再停在默认 0.5 —— v4.8.2 眼睛钉死的根因） */
+            petWin.webContents.send('kuro-input', { kind: 'mouseMove', x: 860, y: 1300, nx: 0.18, ny: 0.81, relX: 0.18, relY: 0.85, overCat: false });
+            await wait(150);
+            const eye = await petWin.webContents.executeJavaScript(
+              '(function(){var eng=window.kunkunKuro&&window.kunkunKuro.engine();if(!eng)return null;' +
+              'return {gaze:eng.eyeGazeMode,screenCursor:!!eng.hasGlobalScreenCursor,relX:eng.cursorRelX,relY:eng.cursorRelY};})()', true);
+            out['2b-眼动喂食'] = Object.assign({ 期望relX: 0.18 }, eye);
             await wait(500);
             const r2 = await petWin.webContents.executeJavaScript(
               '(function(){return window.__kuroDiag?window.__kuroDiag.received:-1})()', true);
@@ -2498,15 +2506,25 @@ function createWindow() {
                结束后恢复原来的猫种（setCatBreed 会写偏好，别把用户的选择改掉） */
             try {
               const breedOrig = typecatBreed;
+              const diagDir = path.join(app.getPath('userData'), '.diag');
+              try { fs.mkdirSync(diagDir, { recursive: true }); } catch (e) { }
+              const clsProbe = '(function(){var c=document.getElementById("kuro");return {anims:document.getAnimations?document.getAnimations().length:-1,cls:c.className,display:c.style.display}})()';
               const breedProbe = async function (b) {
                 setCatBreed(b);
-                await wait(600);
-                return await petWin.webContents.executeJavaScript(
+                await wait(120);                       // 换猫动画 out 段（240ms）进行中
+                const midOut = await petWin.webContents.executeJavaScript(clsProbe, true);
+                try { const im = await petWin.webContents.capturePage(); fs.writeFileSync(path.join(diagDir, 'typecat-swap-out.png'), im.toPNG()); } catch (e) { }
+                await wait(480);                       // in 段（420ms）进行中
+                const midIn = await petWin.webContents.executeJavaScript(clsProbe, true);
+                try { const im = await petWin.webContents.capturePage(); fs.writeFileSync(path.join(diagDir, 'typecat-swap-in.png'), im.toPNG()); } catch (e) { }
+                await wait(600);                       // 动画结束，猫已换完
+                const probe = await petWin.webContents.executeJavaScript(
                   '(function(){try{var k=window.kunkunKuro;var eng=k&&k.engine();' +
                   'var n=0;try{var c=document.getElementById("kuro");var x=c.getContext("2d");' +
                   'var d=x.getImageData(0,0,c.width,c.height).data;for(var j=3;j<d.length;j+=160){if(d[j]>0){n++;}}}catch(e){n=-1}' +
                   'return {set:window.__kuroDiag?window.__kuroDiag.received:-1,breed:eng?(eng.catBreed||eng._catBreed||"?"):"?",solidPixels:n};}catch(e){return {err:String(e&&e.message||e)}}})()',
                   true);
+                return Object.assign({}, probe, { swapOut: midOut, swapIn: midIn });
               };
               out['3c-换猫ragdoll'] = await breedProbe('ragdoll');
               out['3c-换猫dafeiyu'] = await breedProbe('dafeiyu');
@@ -7859,16 +7877,40 @@ function kuroVirtualScreen() {
      nx/ny 会整体算错（鼠标走到 2/3 处就被钳到 1，猫的眼睛被钉死在边上）。
      这里按每块屏的 scaleFactor 把 DIP 边界换算成物理像素再取并集，
      和 KuroCat 原版 GetSystemMetrics(SM_XVIRTUALSCREEN…) 的口径一致。 */
+  const displays = [];
   for (const d of screen.getAllDisplays()) {
     const s = d.scaleFactor || 1;
     minX = Math.min(minX, d.bounds.x * s); minY = Math.min(minY, d.bounds.y * s);
     maxX = Math.max(maxX, (d.bounds.x + d.bounds.width) * s);
     maxY = Math.max(maxY, (d.bounds.y + d.bounds.height) * s);
+    displays.push({ x0: d.bounds.x * s, y0: d.bounds.y * s, x1: (d.bounds.x + d.bounds.width) * s, y1: (d.bounds.y + d.bounds.height) * s, sf: s });
   }
   if (!isFinite(minX) || maxX <= minX || maxY <= minY) { minX = 0; minY = 0; maxX = 1920; maxY = 1080; }
-  kuroVScreen = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+  kuroVScreen = { x: minX, y: minY, w: maxX - minX, h: maxY - minY, displays: displays };
   kuroVScreenAt = now;
   return kuroVScreen;
+}
+
+/* 光标的物理像素坐标 → 相对宠物窗的 0..1 坐标（给引擎 onWindowCursor 喂
+   「窗口内注视」用。喂不到的话引擎 cursorRel 永远停在默认 (0.5,0.5)，
+   局部注视会把屏幕注视 100% 混掉，眼睛就钉死不动 —— v4.8.2 的坑） */
+function kuroCursorRel(px, py) {
+  if (!petWin || petWin.isDestroyed()) return null;
+  const vs = kuroVirtualScreen();
+  let sf = 1;
+  if (vs.displays) {
+    for (const d of vs.displays) {
+      if (px >= d.x0 && px < d.x1 && py >= d.y0 && py < d.y1) { sf = d.sf; break; }
+    }
+  }
+  const b = petWin.getBounds();
+  const relX = (px / sf - b.x) / b.width;
+  const relY = (py / sf - b.y) / b.height;
+  return {
+    relX: Math.max(-1, Math.min(2, relX)),
+    relY: Math.max(-1, Math.min(2, relY)),
+    overCat: relX >= 0 && relX <= 1 && relY >= 0 && relY <= 1
+  };
 }
 
 /* uiohook 扫描码（含 0xE0xx 扩展码）→ Windows VK */
@@ -7944,7 +7986,8 @@ function startKuroPoller() {
           kuroHookStats.raw.mouse++;
           /* 自检校准用：留最后一条原始坐标，核对物理像素换算 */
           kuroHookStats.lastMouseMove = { x: pt.x, y: pt.y, nx: +nx.toFixed(3), ny: +ny.toFixed(3), vs: { x: vs.x, y: vs.y, w: Math.round(vs.w), h: Math.round(vs.h) } };
-          kuroForward({ kind: 'mouseMove', x: pt.x, y: pt.y, nx: nx, ny: ny });
+          const rel = kuroCursorRel(pt.x, pt.y);
+          kuroForward(Object.assign({ kind: 'mouseMove', x: pt.x, y: pt.y, nx: nx, ny: ny }, rel || {}));
         }
       }
       /* ---- 鼠标按键：状态跳变 = down/up ---- */
