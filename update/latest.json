@@ -1,32 +1,32 @@
 {
-  "version": "4.8.3",
-  "releaseDate": "2026-12-09T11:07:50.455Z",
-  "notes": "## iKunReminder v4.8.3\n\n### 🐱 打字猫继续修（眼动 + 换猫动画）\n\n1. **眼睛跟着鼠标转了**：上版键鼠事件通了，但漏喂了「光标相对宠物窗的位置」\n   —— 引擎里窗口内注视的坐标一直停在默认值，把屏幕注视整个盖掉，所以眼睛\n   像被钉死。现在每次鼠标移动都会把光标相对猫窗的坐标喂给引擎：鼠标在屏幕\n   远处时眼睛看向那边，移到猫身上时会跟猫对视（还能摸猫）。\n2. **换猫动画重做**：上版用的 CSS 类动画在你的环境里没生效（部分 GPU 合成\n   场景下样式表注入动画会哑）。这版换成 Chromium 原生动画接口，必生效：\n   猫缩小旋转消失 → **金色星星\"啵\"地爆开** → 新猫带回弹地弹出来，全程约\n   0.7 秒，想看不见都难。点已选中的同款猫也会播一次动画（有反馈）。\n\n### 📥 升级\n\n- 从 v4.7.13 及以上（含 v4.8.0 / v4.8.1 / v4.8.2）：应用内「检查更新」走增量（约 6MB）\n- 新装：下载下面的安装包分卷\n",
-  "size": 122679490,
-  "sha512": "BTHhv1c0l0inrouYko1VpRYzcenyMnGBZra8wbMMrFVi5hzG6jQCoy3t7U8roqkWfbbuP7/xPyj0f4Qa5/tHCQ==",
+  "version": "4.8.4",
+  "releaseDate": "2026-12-09T11:48:09.956Z",
+  "notes": "## iKunReminder v4.8.4\n\n### 🎨 打字猫新增 12 只社区皮肤！\n\n从 KuroCat 皮肤广场（kurocat.org/skins）领养了 12 只最受欢迎的 2D 分层角色，\n右键宠物 / 托盘 →「🎨 换一只猫」现在有 15 个选择：\n\n**内置猫种**：黑猫 / 布偶猫 / 大飞鱼\n\n**社区皮肤**（按广场热度挑选）：\n- 噜噜和噜妹（河马兄妹）\n- 柴犬打工人 · 像素摸鱼版\n- 白斗牛·巴巴\n- 魔法猫咪悠米\n- 龙之道・小胡桃\n- 肥嘟嘟左卫门\n- 金链胖奶牛 · 高顶礼帽\n- 灰太猫·敲键盘搭子\n- 金金-边牧\n- 旺财 · 三足金蟾\n- 雷岚忍猫·霄\n- 萌萌的九喇嘛\n\n换猫动画（星星爆开 + 回弹入场）对所有皮肤生效，皮肤选择会记住。\n皮肤版权归原作者所有（逐个署名见安装目录 kurocat/skins/PLAZA-LICENSES.txt），\n许可均为 CC0 / CC-BY / CC-BY-NC（本应用免费非商业）。\n\n### 📥 升级\n\n- 从 v4.7.13 及以上：应用内「检查更新」走增量（约 13MB，皮肤包大头）\n- 新装：下载下面的安装包分卷\n",
+  "size": 128074718,
+  "sha512": "QRs5eDcxjOzyaMCP0ACwWRGC/tyHorkd/G5qntxQ5uUvIcCYR79GIqlFo60I8ZFqlTM+W61dJtAi3kIJ8soduA==",
   "parts": [
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.3/iKunReminder-setup-v4.8.3.exe.part1",
-      "size": 61339745,
-      "sha512": "F5HY1GyC3L5Sec6B16mBzybWUtJHrQKz3DPPbarfPD0MOfmHGzEei4gGNSJ+WluLrSi9aJZxsqBAuLefC/OCXg==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.4/iKunReminder-setup-v4.8.4.exe.part1",
+      "size": 64037359,
+      "sha512": "eyvAYVkUV4Pafyu1/LuR9s64N/dqyyWVm41/SJV0sckQjybu5uYeq/BKxOxZsovR8HPGNEm8xRZfewxfov2XXA==",
       "index": 1
     },
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.3/iKunReminder-setup-v4.8.3.exe.part2",
-      "size": 61339745,
-      "sha512": "TG/ud2kxPrTNWQlqWWkDe+BQuo5zM0ncCN1w417wr1v9MHMLEEA2iCg18V3cNzYeUS3RGAgmLTN53rsiuPMHBQ==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.4/iKunReminder-setup-v4.8.4.exe.part2",
+      "size": 64037359,
+      "sha512": "yyiry4hcb17xZ481m8n9PbXFMzpwW0r/8gXUXT0+82DhbF6mlrjr5WvGj5/9th1tMS3zppH2D9CuDvtWuch5tg==",
       "index": 2
     }
   ],
   "asar": {
-    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.3/iKunReminder-v4.8.3-asar-update.asar",
-    "size": 7082179,
-    "sha256": "380302b81015ed9e9d6c5f5dd513d98c8c9430e383ed93f14e161ba221abda4e",
+    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.4/iKunReminder-v4.8.4-asar-update.asar",
+    "size": 14296889,
+    "sha256": "098149fe31d77314a9926d6faea1aca445bd3a45a08e12180fab1c373c6d2600",
     "runtime": "44.3.0",
     "unpacked": {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.3/iKunReminder-v4.8.3-asar-unpacked.zip",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.4/iKunReminder-v4.8.4-asar-unpacked.zip",
       "size": 462136,
-      "sha256": "d967e83d4bc4f216a15f3eca4f90a6d9e1864c4b89341951364e531d93e424b6"
+      "sha256": "311104c5e2229865d58f52148664aba204f49b2fd9377efa015e725e470509f1"
     }
   }
 }
