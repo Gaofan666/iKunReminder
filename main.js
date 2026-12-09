@@ -528,6 +528,60 @@ function savePetPos(x, y) {
 
 /* 打字猫模式 / 隐私开关 / 猫种的持久化（跟宠物位置存同一个文件，读的时候合并） */
 const TYPECAT_BREEDS = { black: '黑猫', ragdoll: '布偶猫', dafeiyu: '大飞鱼' };
+
+/* ------------------------------------- 社区皮肤（KuroCat 皮肤广场领养的 2D 分层角色）
+   kurocat/skins/ 下每个 KC2D-XXXXXX.json 是一份完整 Sprite2DSpec（图层 PNG 已
+   内嵌为 dataURL），index.json 是元数据清单。外观 id 用 'plaza:CODE' 和内置猫种
+   区分；规格按需读盘缓存，选中 / 进模式 / 启动恢复时推给渲染层。 */
+let PLAZA_SKINS = [];
+const plazaSpecCache = new Map();
+try {
+  PLAZA_SKINS = JSON.parse(fs.readFileSync(path.join(__dirname, 'kurocat', 'skins', 'index.json'), 'utf8'));
+} catch (e) { PLAZA_SKINS = []; }
+function breedIdCode(id) { return id && typeof id === 'string' && id.startsWith('plaza:') ? id.slice(6) : null; }
+function isBreedId(id) {
+  if (TYPECAT_BREEDS[id]) return true;
+  const code = breedIdCode(id);
+  return !!(code && PLAZA_SKINS.some(s => s.code === code));
+}
+function plazaSpec(code) {
+  if (plazaSpecCache.has(code)) return plazaSpecCache.get(code);
+  const meta = PLAZA_SKINS.find(s => s.code === code);
+  if (!meta) return null;
+  try {
+    const spec = JSON.parse(fs.readFileSync(path.join(__dirname, 'kurocat', 'skins', meta.file), 'utf8')).sprite2d;
+    plazaSpecCache.set(code, spec);
+    return spec;
+  } catch (e) { return null; }
+}
+/* 当前外观（内置猫种或广场皮肤）推给渲染层；广场皮肤要连规格一起推 */
+function sendCatAppearance() {
+  if (!petWin || petWin.isDestroyed()) return;
+  petWin.webContents.send('pet-win-cat', typecatBreed);
+  const code = breedIdCode(typecatBreed);
+  if (code) {
+    const spec = plazaSpec(code);
+    if (spec) petWin.webContents.send('kuro-plaza-spec', { code: code, spec: spec });
+  }
+}
+
+/* 「🎨 换一只猫」子菜单：内置三猫 + 广场社区皮肤（按广场热度挑的 12 只，见 PLAZA-LICENSES.txt） */
+function breedMenuItems() {
+  const items = Object.keys(TYPECAT_BREEDS).map(k => ({
+    label: TYPECAT_BREEDS[k], type: 'radio', checked: typecatBreed === k, click: () => setCatBreed(k)
+  }));
+  if (PLAZA_SKINS.length) {
+    items.push({ type: 'separator' });
+    for (const s of PLAZA_SKINS) {
+      items.push({
+        label: s.title, type: 'radio', checked: typecatBreed === ('plaza:' + s.code),
+        click: () => setCatBreed('plaza:' + s.code)
+      });
+    }
+  }
+  return items;
+}
+
 function loadPetPrefs() {
   const f = petPosFile();
   if (!f) return;
@@ -535,7 +589,7 @@ function loadPetPrefs() {
     const j = JSON.parse(fs.readFileSync(f, 'utf8'));
     if (j && (j.mode === 'typecat' || j.mode === 'chick')) petMode = j.mode;
     if (j && typeof j.privacy === 'boolean') typecatPrivacy = j.privacy;
-    if (j && TYPECAT_BREEDS[j.catBreed]) typecatBreed = j.catBreed;
+    if (j && isBreedId(j.catBreed)) typecatBreed = j.catBreed;
   } catch (e) { /* 第一次没有就保持默认 */ }
 }
 
@@ -2528,6 +2582,28 @@ function createWindow() {
               };
               out['3c-换猫ragdoll'] = await breedProbe('ragdoll');
               out['3c-换猫dafeiyu'] = await breedProbe('dafeiyu');
+              /* 广场皮肤：柴犬打工人（最小的包）→ 断言引擎切到分层渲染、画面有像素 */
+              if (PLAZA_SKINS.length) {
+                const plazaCode = PLAZA_SKINS[0].code;
+                setCatBreed('plaza:' + plazaCode);
+                await wait(700);
+                out['3d-广场皮肤' + plazaCode + '@700ms'] = await petWin.webContents.executeJavaScript(
+                  '(function(){try{var eng=window.kunkunKuro&&window.kunkunKuro.engine();' +
+                  'var n=0;try{var c=document.getElementById("kuro");var x=c.getContext("2d");' +
+                  'var d=x.getImageData(0,0,c.width,c.height).data;for(var j=3;j<d.length;j+=160){if(d[j]>0){n++;}}}catch(e){n=-1}' +
+                  'return {plazaActive:!!(eng&&eng.isPlazaSprite2DActive&&eng.isPlazaSprite2DActive()),solidPixels:n};}catch(e){return {err:String(e&&e.message||e)}}})()',
+                  true);
+                try { const im = await petWin.webContents.capturePage(); fs.writeFileSync(path.join(diagDir, 'typecat-plaza.png'), im.toPNG()); } catch (e) { }
+                await wait(1500);
+                out['3d-广场皮肤@2200ms'] = await petWin.webContents.executeJavaScript(
+                  '(function(){try{var c=document.getElementById("kuro");var x=c.getContext("2d");' +
+                  'var d=x.getImageData(0,0,c.width,c.height).data;var n=0;for(var j=3;j<d.length;j+=160){if(d[j]>0){n++;}}' +
+                  'return {solidPixels:n};}catch(e){return {err:String(e&&e.message||e)}}})()',
+                  true);
+                try { const im2 = await petWin.webContents.capturePage(); fs.writeFileSync(path.join(diagDir, 'typecat-plaza2.png'), im2.toPNG()); } catch (e) { }
+                setCatBreed(breedOrig);
+                await wait(500);
+              }
               setCatBreed(breedOrig);
               await wait(300);
               out['3c-换回原猫种'] = await petWin.webContents.executeJavaScript(
@@ -7458,7 +7534,7 @@ function refreshTrayMenu() {
     { label: '显示主界面', click: showWindow },
     { label: '桌面宠物（独立小窗，可与主界面同时显示）', type: 'checkbox', checked: petOn, click: (mi) => setPetOn(mi.checked) },
     { label: '🐱 打字猫模式（键鼠同步）', type: 'checkbox', checked: petMode === 'typecat', click: (mi) => setPetMode(mi.checked ? 'typecat' : 'chick') },
-    { label: '🎨 换一只猫', enabled: petMode === 'typecat', submenu: Object.keys(TYPECAT_BREEDS).map(k => ({ label: TYPECAT_BREEDS[k], type: 'radio', checked: typecatBreed === k, click: () => setCatBreed(k) })) },
+    { label: '🎨 换一只猫', enabled: petMode === 'typecat', submenu: breedMenuItems() },
     { label: '桌面日历（桌面挂件：左边备忘录 + 右边月历）', type: 'checkbox', checked: calOn, click: (mi) => setCalOn(mi.checked, true) },
     { type: 'separator' },
     { label: '🕰 十二时辰对照表', click: () => { showWindow(); send('show-shichen'); } },
@@ -7744,7 +7820,7 @@ function showPet() {
     petWin.webContents.send('pet-win-skin', petSkin);
     /* 上次退出时是打字猫模式：这次直接进模式（引擎由 pet-kuro.js 自建） */
     petWin.webContents.send('pet-win-mode', petMode);
-    petWin.webContents.send('pet-win-cat', typecatBreed);
+    sendCatAppearance();
     petWin.webContents.send('kuro-privacy', typecatPrivacy);
     const ph = petHome || petWin.getBounds();
     petWin.webContents.send('pet-win-display', petDisplayInfo(displayOf(ph.x, ph.y)));
@@ -7823,7 +7899,7 @@ function setPetMode(mode) {
   if (petOn && petWin && !petWin.isDestroyed()) {
     layoutPetWin(true);                                    // 换尺寸（锚点居中）
     petWin.webContents.send('pet-win-mode', petMode);
-    petWin.webContents.send('pet-win-cat', typecatBreed);
+    sendCatAppearance();
     petWin.webContents.send('kuro-privacy', typecatPrivacy);
   }
   syncKuroHook();
@@ -7839,12 +7915,12 @@ function setTypecatPrivacy(on) {
   return typecatPrivacy;
 }
 
-/* 换猫：black / ragdoll / dafeiyu（KuroCat 2D 引擎内置猫种，setCatAppearance） */
+/* 换猫：内置猫种（setCatAppearance）或广场皮肤（setPlazaSprite2D） */
 function setCatBreed(b) {
-  if (!TYPECAT_BREEDS[b] || b === typecatBreed) return typecatBreed;
+  if (!isBreedId(b) || b === typecatBreed) return typecatBreed;
   typecatBreed = b;
   savePetPrefs();
-  if (petWin && !petWin.isDestroyed()) petWin.webContents.send('pet-win-cat', typecatBreed);
+  sendCatAppearance();
   refreshTrayMenu();
   return typecatBreed;
 }
@@ -8739,12 +8815,7 @@ function petMenuTemplate() {
   tpl.push({
     label: '🎨 换一只猫',
     enabled: petMode === 'typecat',
-    submenu: Object.keys(TYPECAT_BREEDS).map(k => ({
-      label: TYPECAT_BREEDS[k],
-      type: 'radio',
-      checked: typecatBreed === k,
-      click: () => setCatBreed(k)
-    }))
+    submenu: breedMenuItems()
   });
   tpl.push({
     label: '🙈 打字猫隐私模式',
