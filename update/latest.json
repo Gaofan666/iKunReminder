@@ -1,32 +1,32 @@
 {
-  "version": "4.8.6",
-  "releaseDate": "2026-12-09T12:25:04.931Z",
-  "notes": "## iKunReminder v4.8.6\n\n### 🐱 呼噜声只给真猫保留\n\n有用户指出：呼噜声（猫咪待机/撸猫时的 purr 音效）放在河马、柴犬、奶牛这些\n社区形象身上不合适。本版起呼噜声和猫叫只对真猫（黑猫、布偶猫）生效，\n广场皮肤一律静音（打字音不受影响）。\n\n大飞鱼本来就被引擎当作非猫角色（不打呼噜），行为不变。\n\n### 📥 升级\n\n- 从 v4.7.13 及以上：应用内「检查更新」走增量\n- 新装：下载下面的安装包分卷\n",
-  "size": 128075156,
-  "sha512": "erpktFvg2jUdJ/iSao0ec8rNu3jvV+YxfV8/LWyN5sti/h9T2pTKAPJrmFScMVT7MTboLJItqcAp3glJNjxc+Q==",
+  "version": "4.8.7",
+  "releaseDate": "2026-12-09T14:37:35.093Z",
+  "notes": "## iKunReminder v4.8.7\n\n### 🔔 提示音弹窗的「取消」不再误清自定义音乐（朋友反馈的 bug）\n\n以前给待办 / 提醒事项指定了自定义提示音后，再点 🔔 会弹一个两键确认框，\n上面的「取消」被设计成「改回默认提示音」——不符合直觉：\n大家点取消的预期是「什么都不改」，结果自己选的音乐没了。\n\n本版改成三键对话框：\n\n- **换一个音乐…**：重新挑一个文件\n- **改回默认提示音**：明确想放弃自定义时才选这个\n- **取消**（或按 Esc / 关闭窗口）：什么都不动，**保留你之前选的音乐**\n\n### 📥 升级\n\n- 从 v4.7.13 及以上：应用内「检查更新」走增量\n- 新装：下载下面的安装包分卷\n",
+  "size": 128076125,
+  "sha512": "ZcgQ2UGT2KzwZuM632i+OjaCpHEzFDgXNX5a+R2UKJVJZn7/oEOlyz9OKoTX43aiXCro9TwaGOqfT34G579PXA==",
   "parts": [
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.6/iKunReminder-setup-v4.8.6.exe.part1",
-      "size": 64037578,
-      "sha512": "efM7vwHCQctlWtJ/MZzkK3TmU/Vl6L1xnl8nmyxWINSI8DkO6Clpl9hAAQXzqo/WhCoBf9bY7k3ghIop+XGtww==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.7/iKunReminder-setup-v4.8.7.exe.part1",
+      "size": 64038063,
+      "sha512": "y/sjzVenIM7NLudqY4lWo2wZ8hRImkcirLXsW1z6SalhIOx9UHPUqbhHEMW8neUppRexGeMOECR65Rx6PNdFoA==",
       "index": 1
     },
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.6/iKunReminder-setup-v4.8.6.exe.part2",
-      "size": 64037578,
-      "sha512": "QWdFZ156n9jqV0VltaxiJaznr/ToMOgsEedmiOPjK8uTxy0OCU+9keqK/U1qQlXGsSyKJPrM8vZkkzKhFaDlOQ==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.7/iKunReminder-setup-v4.8.7.exe.part2",
+      "size": 64038062,
+      "sha512": "THnGM5R2Ic8xmgtd7MbSjuZg5jynK1rPQ/2MW8I+N9tFS1Z6gQmjDK6fihvJq/5QbIDfJgX44+3B4DRyfOGrLg==",
       "index": 2
     }
   ],
   "asar": {
-    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.6/iKunReminder-v4.8.6-asar-update.asar",
-    "size": 14297690,
-    "sha256": "1aefafd0ae06ee3a5750b8d6378b7840123f04d8a341f546b70ce952c050e885",
+    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.7/iKunReminder-v4.8.7-asar-update.asar",
+    "size": 14300355,
+    "sha256": "c72f52e2b3805721093c85a19914621ab36690cc48f7422b9d178d44c185f04e",
     "runtime": "44.3.0",
     "unpacked": {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.6/iKunReminder-v4.8.6-asar-unpacked.zip",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.7/iKunReminder-v4.8.7-asar-unpacked.zip",
       "size": 462136,
-      "sha256": "81a575d7368ba0a6a4fde553eec38812b1dfaedb542290085f881fcf6a0d8508"
+      "sha256": "4e0d5a7c3f1c00ec23225a51306eb1d417165c0dbcb5440d3defe84f759972be"
     }
   }
 }
