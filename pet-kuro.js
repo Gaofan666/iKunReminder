@@ -181,11 +181,11 @@
         }
         break;
       case 'mouseDown':
-        if (soundOn && engine) K2D.catAudio.playMouseDown(p.button);
+        /* v4.8.5：去掉鼠标点击音效（打字音效引擎的 mouse_down0/1 合成键击声，
+           全屏每次点击都会响，用户反馈很奇怪）。保留敲键盘的打字音。 */
         if (engine) engine.onMouseDown(p.button, p.point);
         break;
       case 'mouseUp':
-        if (soundOn && engine) K2D.catAudio.playMouseUp(p.button);
         if (engine) engine.onMouseUp(p.button);
         break;
       case 'mouseWheel':
