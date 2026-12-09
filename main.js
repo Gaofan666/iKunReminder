@@ -9650,6 +9650,30 @@ ipcMain.handle('pick-music', async () => {
   return '';
 });
 
+/* 提示音已设自定义时的三选一（v4.8.7）：换一个 / 改回默认 / 取消。
+   以前用 window.confirm 两键，「取消」被设计成改回默认——朋友反馈不直觉：
+   用户点取消的预期是「什么都不改」，结果自定义音乐没了。 */
+ipcMain.handle('sound-pick-choice', async (e, payload) => {
+  const p = payload || {};
+  try {
+    const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : null, {
+      type: 'question',
+      title: '自定义提示音',
+      message: (p.name ? ('「' + p.name + '」现在用的是自定义提示音：') : '现在用的是自定义提示音：') +
+        '\n' + (p.path || ''),
+      detail: '想换就选「换一个音乐」；不想用自定义了就选「改回默认提示音」。',
+      buttons: ['换一个音乐…', '改回默认提示音', '取消'],
+      defaultId: 0,
+      cancelId: 2,                 // Esc / 关窗口 = 取消 = 保留现在的
+      noLink: true
+    });
+    return r.response;             // 0=换一个 1=改回默认 2=取消
+  } catch (err) {
+    diagLog('sound-pick-choice-error', { message: String((err && err.message) || err) });
+  }
+  return 2;                        // 出错时按「取消」处理，绝不动用户的设置
+});
+
 /* ---------------------------------------------------------- 检索证明附件
    「检索」这条状态可以存检索证明：截图/照片，或者 PDF 通知函。
    文件本身**不塞进 localStorage**（base64 会把存档撑到几 MB、每次保存都要整份写盘），
