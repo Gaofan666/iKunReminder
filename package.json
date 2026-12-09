@@ -59,8 +59,11 @@
       "tray.png",
       "README.md",
       "kurocat/**",
-      "node_modules/uiohook-napi/**",
-      "node_modules/node-gyp-build/**"
+      "node_modules/uiohook-napi/package.json",
+      "node_modules/uiohook-napi/dist/index.js",
+      "node_modules/uiohook-napi/prebuilds/win32-x64/uiohook-napi.node",
+      "node_modules/node-gyp-build/index.js",
+      "node_modules/node-gyp-build/package.json"
     ],
     "electronLanguages": [
       "zh-CN",
@@ -103,7 +106,8 @@
       "artifactName": "iKunReminder-便携版.exe",
       "requestExecutionLevel": "user"
     },
-    "compression": "normal"
+    "compression": "normal",
+    "npmRebuild": false
   },
   "dependencies": {
     "electron-updater": "^6.8.9",

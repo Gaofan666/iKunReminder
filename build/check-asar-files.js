@@ -63,7 +63,7 @@ function expandEntry(entry) {
       if (d.isDirectory()) walk(path.join(dir, d.name), r);
       else out.push(r);
     }
-  })(absBase, '');
+  })(absBase, base);
   return out;
 }
 
