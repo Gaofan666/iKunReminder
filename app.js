@@ -5768,20 +5768,29 @@
   /* ================================================================ 渲染 */
   const QUICK_MINUTES = [15, 30, 45, 60, 90];
 
-  /* 给某条提醒挑一个本地音乐当提示音；已经设过的话，先问「换一个还是改回默认」 */
+  /* 给某条提醒挑一个本地音乐当提示音。已设过自定义时先弹三选一：
+     换一个 / 改回默认 / 取消（取消 = 保留现在的，什么都不动）。
+     v4.8.7 以前「取消」被设计成改回默认，朋友反馈不直觉，已改。 */
   async function pickItemSound(id) {
     const it = itemById(id);
     if (!it || !native || !native.pickMusic) return;
     if (it.sound) {
-      const keep = window.confirm(it.name + ' 现在用的是自定义提示音：\n' + it.sound +
-        '\n\n确定 = 重新选一个；取消 = 用回默认提示音');
-      if (!keep) {
+      let act = 2;                                   // 默认按「取消」处理
+      if (native.soundPickChoice) {
+        try { act = await native.soundPickChoice(it.name, it.sound); } catch (e) { act = 2; }
+      } else {
+        /* 老主进程没有三选一就退回 confirm（取消=保留，不再改回默认） */
+        act = window.confirm(it.name + ' 现在用的是自定义提示音：\n' + it.sound +
+          '\n\n确定 = 重新选一个；取消 = 保留现在的提示音') ? 0 : 2;
+      }
+      if (act === 1) {
         it.sound = '';
         saveSettings();
         renderPanels();
         setCaption('<b>' + it.name + '</b> 的提示音已改回默认');
         return;
       }
+      if (act !== 0) return;                         // 取消 / 关窗 = 什么都不改
     }
     let p = '';
     try { p = await native.pickMusic(); } catch (e) { p = ''; }
@@ -5789,7 +5798,7 @@
     it.sound = p;
     saveSettings();
     renderPanels();
-    setCaption('<b>' + it.name + '</b> 的提示音已设为：' + baseName(p) + '（再点一次 🔔 可以换或改回默认）');
+    setCaption('<b>' + it.name + '</b> 的提示音已设为：' + baseName(p) + '（再点一次 🔔 可以换一个或改回默认）');
   }
 
   /* 待办提示音按钮上的字：设过就显示「自定义提示音」 */
@@ -5797,7 +5806,7 @@
     if (!el.btnTodoSound) return;
     if (settings.todoSound) {
       el.btnTodoSound.textContent = '🔔 自定义提示音';
-      el.btnTodoSound.title = '当前：' + settings.todoSound + '\n（点一下可以换，或按取消改回默认）';
+      el.btnTodoSound.title = '当前：' + settings.todoSound + '\n（点一下可以换一个、改回默认，或取消保持不变）';
     } else {
       el.btnTodoSound.textContent = '🔔 提示音';
       el.btnTodoSound.title = '给待办到点提醒指定一个自己的提示音（不指定就用默认的）';
@@ -5811,15 +5820,23 @@
     el.btnTodoSound.addEventListener('click', async function () {
       if (!native || !native.pickMusic) return;
       if (settings.todoSound) {
-        const keep = window.confirm('待办到点现在用的是自定义提示音：\n' + settings.todoSound +
-          '\n\n确定 = 重新选一个；取消 = 用回默认提示音');
-        if (!keep) {
+        /* v4.8.7：三选一（换一个 / 改回默认 / 取消）。取消 = 保留现在的自定义提示音，
+           以前「取消」会把它清掉，朋友反馈不直觉。 */
+        let act = 2;
+        if (native.soundPickChoice) {
+          try { act = await native.soundPickChoice('', settings.todoSound); } catch (e) { act = 2; }
+        } else {
+          act = window.confirm('待办到点现在用的是自定义提示音：\n' + settings.todoSound +
+            '\n\n确定 = 重新选一个；取消 = 保留现在的提示音') ? 0 : 2;
+        }
+        if (act === 1) {
           settings.todoSound = '';
           saveSettings();
           updateTodoSoundBtn();
           setCaption('待办提示音已改回默认');
           return;
         }
+        if (act !== 0) return;         // 取消 / 关窗 = 什么都不改
       }
       let p = '';
       try { p = await native.pickMusic(); } catch (e) { p = ''; }
@@ -5827,7 +5844,7 @@
       settings.todoSound = p;
       saveSettings();
       updateTodoSoundBtn();
-      setCaption('待办到点的提示音已设为：' + baseName(p) + '（点一下按钮可以换或改回默认）');
+      setCaption('待办到点的提示音已设为：' + baseName(p) + '（点一下按钮可以换一个或改回默认）');
     });
     updateTodoSoundBtn();
   }
