@@ -30,6 +30,17 @@
   var plazaSpecs = {};                 // code -> Sprite2DSpec（主进程按需推过来的）
   var pendingPlazaCode = null;         // 选了皮肤但规格还没到：到了立刻套上
   var swapTimer1 = null;
+  /* 呼噜声 / 猫叫是猫咪专属音效（v4.8.6）：广场皮肤（河马、柴犬、奶牛……）
+     不是猫，把引擎交互音关掉（purr + yowl 都走 enabled 门），
+     打字音不受影响（typingSoundEnabled 是独立开关）。
+     内置三猫里大飞鱼引擎本来就按 species:"other" 压掉呼噜，无需处理。 */
+  var CAT_BREEDS = { black: 1, ragdoll: 1 };
+  function syncSpeciesSound() {
+    if (!engine) return;
+    try {
+      if (typeof K2D.catAudio.setEnabled === 'function') K2D.catAudio.setEnabled(!!CAT_BREEDS[breed]);
+    } catch (e) { /* 老 bundle 没这个导出就跳过 */ }
+  }
   function applyAppearance(id) {
     if (!engine) return;
     var code = (id && typeof id.indexOf === 'function' && id.indexOf('plaza:') === 0) ? id.slice(6) : null;
@@ -43,6 +54,7 @@
           try { engine.setCatAppearance(code); } catch (e) { }
         }
         try { engine.setPlazaSprite2D(spec); } catch (e) { }
+        syncSpeciesSound();
       } else {
         pendingPlazaCode = code;       // 规格在路上，到了 setPlazaSpec 再套
       }
@@ -52,6 +64,7 @@
       if (typeof engine.setCatAppearance === 'function') {
         try { engine.setCatAppearance(id); } catch (e) { }
       }
+      syncSpeciesSound();
     }
   }
   function poof() {
@@ -132,6 +145,7 @@
         try { engine.setCatAppearance(code); } catch (e) { }
       }
       try { engine.setPlazaSprite2D(spec); } catch (e) { }
+      syncSpeciesSound();
     }
   }
 
