@@ -1,32 +1,32 @@
 {
-  "version": "4.8.5",
-  "releaseDate": "2026-12-09T12:06:07.558Z",
-  "notes": "## iKunReminder v4.8.5\n\n### 🔇 去掉鼠标点击音效\n\n有用户反馈每次点鼠标都会有一个奇怪的声音——那是打字音效引擎的「鼠标按键音」\n（KuroCat 引擎自带的合成键击声，全屏点击都会响）。本版把它去掉了，\n**敲键盘的打字音保留**（这是打字猫的核心玩法）。\n\n### 🔄 「换一只猫」改名「更换神奇宝贝」\n\n形象不全是猫了（河马、柴犬、奶牛、九喇嘛……），菜单项改名为\n「🔄 更换神奇宝贝」，更名副其实。\n\n### 📋 形象清单合并\n\n换形象菜单不再分成「内置猫种 / 社区皮肤」两组，15 个形象\n（黑猫 / 布偶猫 / 大飞鱼 + 12 只社区皮肤）混排成一个平铺清单，选择更直观。\n\n### 📥 升级\n\n- 从 v4.7.13 及以上：应用内「检查更新」走增量（本版改动小，增量包只有几 MB）\n- 新装：下载下面的安装包分卷\n",
-  "size": 128074903,
-  "sha512": "BfvvInovRF+2OAndF994kFnPwhR9A0fOyGyE04sVEy1hdVSqWVn0Y/M5JOsOB662KoYd+sBhZcHiHnLOtmpN0Q==",
+  "version": "4.8.6",
+  "releaseDate": "2026-12-09T12:25:04.931Z",
+  "notes": "## iKunReminder v4.8.6\n\n### 🐱 呼噜声只给真猫保留\n\n有用户指出：呼噜声（猫咪待机/撸猫时的 purr 音效）放在河马、柴犬、奶牛这些\n社区形象身上不合适。本版起呼噜声和猫叫只对真猫（黑猫、布偶猫）生效，\n广场皮肤一律静音（打字音不受影响）。\n\n大飞鱼本来就被引擎当作非猫角色（不打呼噜），行为不变。\n\n### 📥 升级\n\n- 从 v4.7.13 及以上：应用内「检查更新」走增量\n- 新装：下载下面的安装包分卷\n",
+  "size": 128075156,
+  "sha512": "erpktFvg2jUdJ/iSao0ec8rNu3jvV+YxfV8/LWyN5sti/h9T2pTKAPJrmFScMVT7MTboLJItqcAp3glJNjxc+Q==",
   "parts": [
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.5/iKunReminder-setup-v4.8.5.exe.part1",
-      "size": 64037452,
-      "sha512": "dgavHs6OJSil6ew0INIxU80jl/sUeM1b9aWdp83ZnnOvai0Ga/sSDO89nSVV1ob7swXYiLwXfEwlosAL2Aywvg==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.6/iKunReminder-setup-v4.8.6.exe.part1",
+      "size": 64037578,
+      "sha512": "efM7vwHCQctlWtJ/MZzkK3TmU/Vl6L1xnl8nmyxWINSI8DkO6Clpl9hAAQXzqo/WhCoBf9bY7k3ghIop+XGtww==",
       "index": 1
     },
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.5/iKunReminder-setup-v4.8.5.exe.part2",
-      "size": 64037451,
-      "sha512": "OthHyHmXeTm6LSn0IYQoSsyMY8LctNq/emkKcWIPpqroEOalGsDwDE17oMhqUVAnC2bZe5gQqDPlg7QumLunCA==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.6/iKunReminder-setup-v4.8.6.exe.part2",
+      "size": 64037578,
+      "sha512": "QWdFZ156n9jqV0VltaxiJaznr/ToMOgsEedmiOPjK8uTxy0OCU+9keqK/U1qQlXGsSyKJPrM8vZkkzKhFaDlOQ==",
       "index": 2
     }
   ],
   "asar": {
-    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.5/iKunReminder-v4.8.5-asar-update.asar",
-    "size": 14296958,
-    "sha256": "8a30bfe76f4f83076585ad2cddf3a051ba8358ab89b4b99e4108172d70c3cbe7",
+    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.6/iKunReminder-v4.8.6-asar-update.asar",
+    "size": 14297690,
+    "sha256": "1aefafd0ae06ee3a5750b8d6378b7840123f04d8a341f546b70ce952c050e885",
     "runtime": "44.3.0",
     "unpacked": {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.5/iKunReminder-v4.8.5-asar-unpacked.zip",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.6/iKunReminder-v4.8.6-asar-unpacked.zip",
       "size": 462136,
-      "sha256": "b4af508454ac8b1d0c7b0d5a165549c733dcd5a23202e80c160850f35f2b9dea"
+      "sha256": "81a575d7368ba0a6a4fde553eec38812b1dfaedb542290085f881fcf6a0d8508"
     }
   }
 }
