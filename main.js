@@ -478,12 +478,15 @@ let petTop = false;         // 桌宠「始终最前」：默认关，保持系�
    把键盘/鼠标事件喂给宠物窗里的引擎 —— 你敲键盘它也敲。 */
 let petMode = 'chick';
 let typecatPrivacy = false; // 打字猫隐私模式：只拍键不显示具体键位/气泡内容
+let typecatBreed = 'black'; // 打字猫猫种：black / ragdoll / dafeiyu（引擎 setCatAppearance）
 /* 打字猫的窗口尺寸（逻辑 DIP）：引擎设计画布 420×440，按宠物大小档位给三档。
    小鸡那套 150×170 装不下「猫 + 键盘」的场景。 */
+/* 尺寸反馈（v4.8.1）：420×440 是 KuroCat 原版窗口，但用户普遍觉得太大
+   （尤其高 DPI 屏上视觉更大），三档整体缩到原版的 ~85%/~71%/~57%。 */
 const TYPECAT_SIZES = {
-  max: { w: 420, h: 440 },
-  mid: { w: 350, h: 366 },
-  min: { w: 294, h: 308 }
+  max: { w: 360, h: 378 },
+  mid: { w: 300, h: 314 },
+  min: { w: 240, h: 252 }
 };
 let petTopTimer = null;     // 「始终最前」的看门狗定时器
 /* 到点提醒正占着前台吗（提醒窗置顶显示中）。
@@ -523,7 +526,8 @@ function savePetPos(x, y) {
   } catch (e) { /* 存不上不致命 */ }
 }
 
-/* 打字猫模式 / 隐私开关的持久化（跟宠物位置存同一个文件，读的时候合并） */
+/* 打字猫模式 / 隐私开关 / 猫种的持久化（跟宠物位置存同一个文件，读的时候合并） */
+const TYPECAT_BREEDS = { black: '黑猫', ragdoll: '布偶猫', dafeiyu: '大飞鱼' };
 function loadPetPrefs() {
   const f = petPosFile();
   if (!f) return;
@@ -531,6 +535,7 @@ function loadPetPrefs() {
     const j = JSON.parse(fs.readFileSync(f, 'utf8'));
     if (j && (j.mode === 'typecat' || j.mode === 'chick')) petMode = j.mode;
     if (j && typeof j.privacy === 'boolean') typecatPrivacy = j.privacy;
+    if (j && TYPECAT_BREEDS[j.catBreed]) typecatBreed = j.catBreed;
   } catch (e) { /* 第一次没有就保持默认 */ }
 }
 
@@ -542,6 +547,7 @@ function savePetPrefs() {
     try { j = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (e) { }
     j.mode = petMode;
     j.privacy = typecatPrivacy;
+    j.catBreed = typecatBreed;
     fs.writeFileSync(f, JSON.stringify(j), 'utf8');
   } catch (e) { }
 }
@@ -2466,15 +2472,49 @@ function createWindow() {
               '(function(){return window.__kuroDiag?window.__kuroDiag.received:-1})()', true);
             out['2-事件流通了'] = { received: r2, 期望: 5 };
             out['3-全局钩子挂上了'] = { on: !!kuroHookApi };
+            /* 真实输入采样窗口：6 秒内钩子会收到系统里所有键鼠事件
+               （自检框架通常配合外面的 SendKeys / 光标移动一起用）。
+               用来区分「钩子收不到真实事件」和「映射/转发出了问题」——
+               v4.8.0 的「不跟敲键盘」就是两类问题混在一起（恢复路径没挂钩子）。 */
+            const statsBefore = { key: kuroHookStats.raw.key, mouse: kuroHookStats.raw.mouse };
+            await wait(6000);
+            out['3a-真实输入采样(6s)'] = {
+              钩子收到: { key: kuroHookStats.raw.key - statsBefore.key, mouse: kuroHookStats.raw.mouse - statsBefore.mouse },
+              累计: { key: kuroHookStats.raw.key, mouse: kuroHookStats.raw.mouse },
+              未映射键: { count: kuroHookStats.unmappedKeys, last: kuroHookStats.lastUnmapped },
+              最后鼠标: kuroHookStats.lastMouseMove
+            };
             /* 截一张打字猫的图，肉眼确认猫和键盘画出来了 */
             try {
               const img = await petWin.webContents.capturePage();
-              const diagDir = path.join(__dirname, '.diag');
+              /* __dirname 在打包版里是 asar 内部（只读），写文件必 ENOENT —— 写到 userData */
+              const diagDir = path.join(app.getPath('userData'), '.diag');
               try { fs.mkdirSync(diagDir, { recursive: true }); } catch (e) { }
               fs.writeFileSync(path.join(diagDir, 'typecat.png'), img.toPNG());
-              out['3b-截图'] = { saved: '.diag/typecat.png', bytes: img.toPNG().length };
+              out['3b-截图'] = { saved: path.join(diagDir, 'typecat.png'), bytes: img.toPNG().length };
             } catch (e) { out['3b-截图'] = { err: String(e && e.message || e) }; }
-            out['4-菜单里有吗'] = petMenuSummary().filter(function (s) { return s.indexOf('打字猫') >= 0; });
+            out['4-菜单里有吗'] = petMenuSummary().filter(function (s) { return s.indexOf('打字猫') >= 0 || s.indexOf('猫') >= 0; });
+            /* 换猫：black → ragdoll → dafeiyu，每步确认引擎猫种真的换了、画面没空。
+               结束后恢复原来的猫种（setCatBreed 会写偏好，别把用户的选择改掉） */
+            try {
+              const breedOrig = typecatBreed;
+              const breedProbe = async function (b) {
+                setCatBreed(b);
+                await wait(600);
+                return await petWin.webContents.executeJavaScript(
+                  '(function(){try{var k=window.kunkunKuro;var eng=k&&k.engine();' +
+                  'var n=0;try{var c=document.getElementById("kuro");var x=c.getContext("2d");' +
+                  'var d=x.getImageData(0,0,c.width,c.height).data;for(var j=3;j<d.length;j+=160){if(d[j]>0){n++;}}}catch(e){n=-1}' +
+                  'return {set:window.__kuroDiag?window.__kuroDiag.received:-1,breed:eng?(eng.catBreed||eng._catBreed||"?"):"?",solidPixels:n};}catch(e){return {err:String(e&&e.message||e)}}})()',
+                  true);
+              };
+              out['3c-换猫ragdoll'] = await breedProbe('ragdoll');
+              out['3c-换猫dafeiyu'] = await breedProbe('dafeiyu');
+              setCatBreed(breedOrig);
+              await wait(300);
+              out['3c-换回原猫种'] = await petWin.webContents.executeJavaScript(
+                '(function(){var eng=window.kunkunKuro&&window.kunkunKuro.engine();return eng?(eng.catBreed||eng._catBreed||"?"):"?"})()', true);
+            } catch (e) { out['3c-换猫'] = { err: String(e && e.message || e) }; }
             setPetMode('chick');
             await wait(300);
             out['5-退回小鸡'] = {
@@ -7400,6 +7440,7 @@ function refreshTrayMenu() {
     { label: '显示主界面', click: showWindow },
     { label: '桌面宠物（独立小窗，可与主界面同时显示）', type: 'checkbox', checked: petOn, click: (mi) => setPetOn(mi.checked) },
     { label: '🐱 打字猫模式（键鼠同步）', type: 'checkbox', checked: petMode === 'typecat', click: (mi) => setPetMode(mi.checked ? 'typecat' : 'chick') },
+    { label: '🎨 换一只猫', enabled: petMode === 'typecat', submenu: Object.keys(TYPECAT_BREEDS).map(k => ({ label: TYPECAT_BREEDS[k], type: 'radio', checked: typecatBreed === k, click: () => setCatBreed(k) })) },
     { label: '桌面日历（桌面挂件：左边备忘录 + 右边月历）', type: 'checkbox', checked: calOn, click: (mi) => setCalOn(mi.checked, true) },
     { type: 'separator' },
     { label: '🕰 十二时辰对照表', click: () => { showWindow(); send('show-shichen'); } },
@@ -7685,6 +7726,7 @@ function showPet() {
     petWin.webContents.send('pet-win-skin', petSkin);
     /* 上次退出时是打字猫模式：这次直接进模式（引擎由 pet-kuro.js 自建） */
     petWin.webContents.send('pet-win-mode', petMode);
+    petWin.webContents.send('pet-win-cat', typecatBreed);
     petWin.webContents.send('kuro-privacy', typecatPrivacy);
     const ph = petHome || petWin.getBounds();
     petWin.webContents.send('pet-win-display', petDisplayInfo(displayOf(ph.x, ph.y)));
@@ -7763,6 +7805,7 @@ function setPetMode(mode) {
   if (petOn && petWin && !petWin.isDestroyed()) {
     layoutPetWin(true);                                    // 换尺寸（锚点居中）
     petWin.webContents.send('pet-win-mode', petMode);
+    petWin.webContents.send('pet-win-cat', typecatBreed);
     petWin.webContents.send('kuro-privacy', typecatPrivacy);
   }
   syncKuroHook();
@@ -7778,6 +7821,16 @@ function setTypecatPrivacy(on) {
   return typecatPrivacy;
 }
 
+/* 换猫：black / ragdoll / dafeiyu（KuroCat 2D 引擎内置猫种，setCatAppearance） */
+function setCatBreed(b) {
+  if (!TYPECAT_BREEDS[b] || b === typecatBreed) return typecatBreed;
+  typecatBreed = b;
+  savePetPrefs();
+  if (petWin && !petWin.isDestroyed()) petWin.webContents.send('pet-win-cat', typecatBreed);
+  refreshTrayMenu();
+  return typecatBreed;
+}
+
 /* ------------------------------------- 打字猫的全局键鼠钩子（uiohook-napi）
    只在「宠物开着 + 打字猫模式 + 窗口可见」时挂起。事件流：
      keyDown {vk, repeat} / keyUp {vk}        —— uiohook 给的是 Windows 扫描码，
@@ -7790,16 +7843,29 @@ let kuroHookStarting = false;
 const kuroDownKeys = new Set();
 let kuroLastMouseMoveAt = 0;
 let kuroVScreen = null;
+/* 钩子侧原始事件计数（诊断用）：kuroForward 之前就计数，能区分
+   「钩子根本没收到真实事件」和「收到了但转发/映射出了问题」 */
+const kuroHookStats = {
+  raw: { key: 0, mouse: 0 },
+  unmappedKeys: 0, lastUnmapped: null,
+  lastMouseMove: null
+};
 let kuroVScreenAt = 0;
 
 function kuroVirtualScreen() {
   const now = Date.now();
   if (kuroVScreen && now - kuroVScreenAt < 2000) return kuroVScreen;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  /* ⚠️ uiohook 回调里的 x/y 是【物理像素】，而 Electron screen 的 bounds 是
+     【DIP（逻辑像素）】。高 DPI 屏（150% 缩放）上直接拿 DIP 包围盒做归一化，
+     nx/ny 会整体算错（鼠标走到 2/3 处就被钳到 1，猫的眼睛被钉死在边上）。
+     这里按每块屏的 scaleFactor 把 DIP 边界换算成物理像素再取并集，
+     和 KuroCat 原版 GetSystemMetrics(SM_XVIRTUALSCREEN…) 的口径一致。 */
   for (const d of screen.getAllDisplays()) {
-    const b = d.bounds;
-    minX = Math.min(minX, b.x); minY = Math.min(minY, b.y);
-    maxX = Math.max(maxX, b.x + b.width); maxY = Math.max(maxY, b.y + b.height);
+    const s = d.scaleFactor || 1;
+    minX = Math.min(minX, d.bounds.x * s); minY = Math.min(minY, d.bounds.y * s);
+    maxX = Math.max(maxX, (d.bounds.x + d.bounds.width) * s);
+    maxY = Math.max(maxY, (d.bounds.y + d.bounds.height) * s);
   }
   if (!isFinite(minX) || maxX <= minX || maxY <= minY) { minX = 0; minY = 0; maxX = 1920; maxY = 1080; }
   kuroVScreen = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
@@ -7843,14 +7909,16 @@ function startKuroHook() {
   try {
     const { uIOhook, EventType } = require('uiohook-napi');
     const onKeyDown = (e) => {
+      kuroHookStats.raw.key++;
       const vk = KURO_SCAN2VK[e.keycode];
-      if (vk == null) return;
+      if (vk == null) { kuroHookStats.unmappedKeys++; kuroHookStats.lastUnmapped = e.keycode; return; }
       const repeat = kuroDownKeys.has(vk);
       kuroDownKeys.add(vk);
       if (typecatPrivacy) { if (!repeat) kuroForward({ kind: 'privacyTyping' }); return; }
       kuroForward({ kind: 'keyDown', vk: vk, repeat: repeat });
     };
     const onKeyUp = (e) => {
+      kuroHookStats.raw.key++;
       const vk = KURO_SCAN2VK[e.keycode];
       if (vk == null) return;
       kuroDownKeys.delete(vk);
@@ -7858,15 +7926,19 @@ function startKuroHook() {
       kuroForward({ kind: 'keyUp', vk: vk });
     };
     const onMouseMove = (e) => {
+      kuroHookStats.raw.mouse++;
       const now = Date.now();
       if (now - kuroLastMouseMoveAt < 16) return;          // ≈60Hz 上限，够顺滑又不淹 IPC
       kuroLastMouseMoveAt = now;
       const vs = kuroVirtualScreen();
       const nx = Math.max(0, Math.min(1, (e.x - vs.x) / vs.w));
       const ny = Math.max(0, Math.min(1, (e.y - vs.y) / vs.h));
+      /* 自检校准用：留最后一条原始坐标，对照虚拟屏矩形核对物理/DIP 换算 */
+      kuroHookStats.lastMouseMove = { x: e.x, y: e.y, nx: +nx.toFixed(3), ny: +ny.toFixed(3), vs: { x: vs.x, y: vs.y, w: Math.round(vs.w), h: Math.round(vs.h) } };
       kuroForward({ kind: 'mouseMove', x: e.x, y: e.y, nx: nx, ny: ny });
     };
     const onMouseDown = (e) => {
+      kuroHookStats.raw.mouse++;
       const b = KURO_MOUSE_BTN[e.button];
       if (b) kuroForward({ kind: 'mouseDown', button: b });
     };
@@ -8584,6 +8656,16 @@ function petMenuTemplate() {
     click: (mi) => { setPetMode(mi.checked ? 'typecat' : 'chick'); }
   });
   tpl.push({
+    label: '🎨 换一只猫',
+    enabled: petMode === 'typecat',
+    submenu: Object.keys(TYPECAT_BREEDS).map(k => ({
+      label: TYPECAT_BREEDS[k],
+      type: 'radio',
+      checked: typecatBreed === k,
+      click: () => setCatBreed(k)
+    }))
+  });
+  tpl.push({
     label: '🙈 打字猫隐私模式',
     type: 'checkbox',
     checked: typecatPrivacy,
@@ -8639,6 +8721,10 @@ ipcMain.on('pet-win-ready', () => {
   if (!petOn || !petWin || petWin.isDestroyed()) return;
   petWin.showInactive();
   petRaise();
+  /* 上次退出是打字猫模式时，showPet 只给渲染层发了 pet-win-mode（猫画出来了），
+     但钩子要等窗口可见才能挂 —— 这里就是窗口可见的第一个点，补挂上。
+     漏了它的后果：重启后猫在屏幕上但眼睛不动、也不跟敲键盘（v4.8.0 用户反馈）。 */
+  syncKuroHook();
 });
 
 /* 宠物窗拖动（和主窗口同一个套路：页面发屏幕坐标，主进程算位置并限位） */

@@ -89,6 +89,9 @@
     if (engine) {
       engine.setPrivacyMode(privacy);
       engine.keyboardLayout = '65';
+      if (breed !== 'black' && typeof engine.setCatAppearance === 'function') {
+        try { engine.setCatAppearance(breed); } catch (e) { }
+      }
       engine.start();                       // 不调 start 引擎不会开始渲染（空画布）
     }
     return true;
@@ -111,11 +114,25 @@
     try { K2D.catAudio.setTypingSoundEnabled(soundOn); } catch (e) { }
   }
 
+  /* ---------------------------------------------------------- 换猫
+     引擎内置猫种：black（黑猫）/ ragdoll（布偶）/ dafeiyu（大飞鱼）。
+     引擎还没建时（进模式前收到）先记住，enter() 里再套。 */
+  var breed = 'black';
+  function setBreed(b) {
+    if (b !== 'black' && b !== 'ragdoll' && b !== 'dafeiyu') return;
+    breed = b;
+    if (engine && typeof engine.setCatAppearance === 'function') {
+      try { engine.setCatAppearance(b); } catch (e) { }
+    }
+  }
+
   window.kunkunKuro = {
     enter: enter,
     exit: exit,
     setPrivacy: setPrivacy,
     setSound: setSound,
+    setBreed: setBreed,
+    getBreed: function () { return breed; },
     isActive: function () { return active; },
     engine: function () { return engine; }        // 自检用（executeJavaScript 在本窗内可拿到实例）
   };

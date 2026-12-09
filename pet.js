@@ -222,6 +222,9 @@
   bridge.onSkin(function (id) { loadSkin(id); });
   bridge.onSize(function () { applyFit(); });          // 窗口尺寸变了，重算画布
   bridge.onMode(function (m) { setMode(m); });         // 小鸡 ↔ 打字猫切换
+  bridge.onCat(function (b) {                          // 换猫（黑猫/布偶/大飞鱼）
+    if (window.kunkunKuro) window.kunkunKuro.setBreed(b);
+  });
   bridge.onKuroPrivacy(function (on) {
     if (window.kunkunKuro) window.kunkunKuro.setPrivacy(!!on);
   });
