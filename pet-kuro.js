@@ -23,6 +23,20 @@
   /* 自检探针：--diag-typecat 从宠物窗里读这两个 */
   window.__kuroDiag = { received: 0 };
 
+  /* 换猫动画样式（v4.8.2）：缩小消失 → 换贴图 → 带回弹地弹回来 */
+  (function injectSwapCss() {
+    var st = document.createElement('style');
+    st.textContent =
+      '#kuro.kuro-swap-out { animation: kuroSwapOut 240ms ease-in forwards; }' +
+      '#kuro.kuro-swap-in { animation: kuroSwapIn 420ms cubic-bezier(.2,1.6,.4,1) both; }' +
+      '@keyframes kuroSwapOut {' +
+      '  to { transform: scale(0.06) rotate(10deg); opacity: 0.15; filter: blur(4px); } }' +
+      '@keyframes kuroSwapIn {' +
+      '  from { transform: scale(0.06) rotate(-10deg); opacity: 0.15; filter: blur(4px); }' +
+      '  to { transform: scale(1) rotate(0deg); opacity: 1; filter: blur(0); } }';
+    document.head.appendChild(st);
+  })();
+
   /* 键盘布局（65 键）与立体声定位，进模式时设一次（老 bundle 没这个导出就跳过） */
   if (typeof K2D.setPanKeyboardLayout === 'function') K2D.setPanKeyboardLayout('65');
 
@@ -116,14 +130,35 @@
 
   /* ---------------------------------------------------------- 换猫
      引擎内置猫种：black（黑猫）/ ragdoll（布偶）/ dafeiyu（大飞鱼）。
-     引擎还没建时（进模式前收到）先记住，enter() 里再套。 */
+     引擎还没建时（进模式前收到）先记住，enter() 里再套。
+     活动中切换带换猫动画：缩小消失 → 换贴图 → 回弹入场。 */
   var breed = 'black';
-  function setBreed(b) {
-    if (b !== 'black' && b !== 'ragdoll' && b !== 'dafeiyu') return;
-    breed = b;
+  var swapTimer1 = null, swapTimer2 = null;
+  function applyBreed(b) {
     if (engine && typeof engine.setCatAppearance === 'function') {
       try { engine.setCatAppearance(b); } catch (e) { }
     }
+  }
+  function swapCatAnimated(b) {
+    if (!canvas) { applyBreed(b); return; }
+    try {
+      clearTimeout(swapTimer1); clearTimeout(swapTimer2);
+      canvas.classList.remove('kuro-swap-in');
+      canvas.classList.add('kuro-swap-out');
+      swapTimer1 = setTimeout(function () {
+        applyBreed(b);
+        canvas.classList.remove('kuro-swap-out');
+        canvas.classList.add('kuro-swap-in');
+        swapTimer2 = setTimeout(function () { canvas.classList.remove('kuro-swap-in'); }, 450);
+      }, 245);
+    } catch (e) { applyBreed(b); }
+  }
+  function setBreed(b) {
+    if (b !== 'black' && b !== 'ragdoll' && b !== 'dafeiyu') return;
+    if (b === breed) return;
+    breed = b;
+    if (engine && active) swapCatAnimated(b);
+    else applyBreed(b);
   }
 
   window.kunkunKuro = {
