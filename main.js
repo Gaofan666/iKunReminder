@@ -565,19 +565,17 @@ function sendCatAppearance() {
   }
 }
 
-/* 「🎨 换一只猫」子菜单：内置三猫 + 广场社区皮肤（按广场热度挑的 12 只，见 PLAZA-LICENSES.txt） */
+/* 「🔄 更换神奇宝贝」子菜单：内置 3 个 + 广场社区 12 个混排成一个平铺清单
+   （v4.8.5 起不再分组，按广场热度顺序统一列出；许可见 PLAZA-LICENSES.txt） */
 function breedMenuItems() {
   const items = Object.keys(TYPECAT_BREEDS).map(k => ({
     label: TYPECAT_BREEDS[k], type: 'radio', checked: typecatBreed === k, click: () => setCatBreed(k)
   }));
-  if (PLAZA_SKINS.length) {
-    items.push({ type: 'separator' });
-    for (const s of PLAZA_SKINS) {
-      items.push({
-        label: s.title, type: 'radio', checked: typecatBreed === ('plaza:' + s.code),
-        click: () => setCatBreed('plaza:' + s.code)
-      });
-    }
+  for (const s of PLAZA_SKINS) {
+    items.push({
+      label: s.title, type: 'radio', checked: typecatBreed === ('plaza:' + s.code),
+      click: () => setCatBreed('plaza:' + s.code)
+    });
   }
   return items;
 }
@@ -7534,7 +7532,7 @@ function refreshTrayMenu() {
     { label: '显示主界面', click: showWindow },
     { label: '桌面宠物（独立小窗，可与主界面同时显示）', type: 'checkbox', checked: petOn, click: (mi) => setPetOn(mi.checked) },
     { label: '🐱 打字猫模式（键鼠同步）', type: 'checkbox', checked: petMode === 'typecat', click: (mi) => setPetMode(mi.checked ? 'typecat' : 'chick') },
-    { label: '🎨 换一只猫', enabled: petMode === 'typecat', submenu: breedMenuItems() },
+    { label: '🔄 更换神奇宝贝', enabled: petMode === 'typecat', submenu: breedMenuItems() },
     { label: '桌面日历（桌面挂件：左边备忘录 + 右边月历）', type: 'checkbox', checked: calOn, click: (mi) => setCalOn(mi.checked, true) },
     { type: 'separator' },
     { label: '🕰 十二时辰对照表', click: () => { showWindow(); send('show-shichen'); } },
@@ -8813,7 +8811,7 @@ function petMenuTemplate() {
     click: (mi) => { setPetMode(mi.checked ? 'typecat' : 'chick'); }
   });
   tpl.push({
-    label: '🎨 换一只猫',
+    label: '🔄 更换神奇宝贝',
     enabled: petMode === 'typecat',
     submenu: breedMenuItems()
   });
