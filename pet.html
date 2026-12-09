@@ -17,12 +17,19 @@
   #pet {
     display: block; width: 100%; height: 100%;
   }
+  #kuro {
+    display: block; width: 100%; height: 100%;
+  }
 </style>
 </head>
 <body>
   <canvas id="pet"></canvas>
+  <!-- 打字猫模式（KuroCat 2D 引擎）专用画布：默认隐藏，进模式才显示 -->
+  <canvas id="kuro" style="display:none"></canvas>
   <script src="ui-scale.js"></script>
   <script src="pet-draw.js"></script>
+  <script src="kurocat/kurocat-engine.js"></script>
+  <script src="pet-kuro.js"></script>
   <script src="pet.js"></script>
 </body>
 </html>

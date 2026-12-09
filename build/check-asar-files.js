@@ -39,16 +39,45 @@ const inAsar = new Set(
   listing.map(function (s) { return String(s).replace(/\\/g, '/').replace(/^\//, ''); })
 );
 
+/* unpacked 目录：原生 .node 等文件 electron-builder 会自动放到 app.asar.unpacked，
+   不在 asar 本体里 —— 在这里出现同样算「打进了包」 */
+const unpackedDir = path.join(root, 'dist', 'win-unpacked', 'resources', 'app.asar.unpacked');
+function inUnpacked(rel) {
+  try { return fs.existsSync(path.join(unpackedDir, rel)); } catch (e) { return false; }
+}
+
+/* 白名单展开：支持 'kurocat/**'、'node_modules/xxx/**' 这类目录通配 ——
+   以本地磁盘上该目录的真实文件清单为准逐个核对 */
+function expandEntry(entry) {
+  const norm = entry.replace(/\\/g, '/');
+  const m = /^([^*]+)\*\*?$/.exec(norm);          // 'dir/**' 或 'dir/*'
+  if (!m) return [norm];
+  const base = m[1].replace(/\/$/, '');
+  const absBase = path.join(root, base);
+  const out = [];
+  (function walk(dir, rel) {
+    let names = [];
+    try { names = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+    for (const d of names) {
+      const r = rel ? rel + '/' + d.name : d.name;
+      if (d.isDirectory()) walk(path.join(dir, d.name), r);
+      else out.push(r);
+    }
+  })(absBase, '');
+  return out;
+}
+
 const missing = [];
 for (const f of files) {
-  /* 白名单里可能带目录（assets/music.mp3、skins 等），逐条查 */
-  const norm = f.replace(/\\/g, '/');
-  if (!inAsar.has(norm)) missing.push(f);
+  for (const rel of expandEntry(f)) {
+    if (!inAsar.has(rel) && !inUnpacked(rel)) missing.push(rel);
+  }
 }
 
 if (missing.length) {
-  console.error('[check-asar] ❌ 以下白名单文件不在 app.asar 里（build.files 漏了或者没打包进去）：');
+  console.error('[check-asar] ❌ 以下白名单文件不在 app.asar / app.asar.unpacked 里（build.files 漏了或者没打包进去）：');
   missing.forEach(function (f) { console.error('   - ' + f); });
   process.exit(1);
 }
-console.log('[check-asar] ✅ 白名单 ' + files.length + ' 个文件全部在 app.asar 里');
+console.log('[check-asar] ✅ 白名单 ' + files.length + ' 条（展开后 ' +
+  files.reduce((n, f) => n + expandEntry(f).length, 0) + ' 个文件）全部在 app.asar / app.asar.unpacked 里');

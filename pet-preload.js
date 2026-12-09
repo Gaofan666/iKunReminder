@@ -36,6 +36,12 @@ contextBridge.exposeInMainWorld('kunkunPetWindow', {
   onSound: (cb) => ipcRenderer.on('pet-win-sound', (e, on) => cb(on)),
   onWake: (cb) => ipcRenderer.on('pet-win-wake', () => cb()),
 
+  /* 打字猫模式：模式切换指令 + 全局键鼠事件流（见 main.js 的 kuro-input 桥） */
+  onMode: (cb) => ipcRenderer.on('pet-win-mode', (e, m) => cb(m)),
+  onKuroInput: (cb) => ipcRenderer.on('kuro-input', (e, ev) => cb(ev)),
+  onKuroPrivacy: (cb) => ipcRenderer.on('kuro-privacy', (e, on) => cb(on)),
+  typecatStatus: (st) => ipcRenderer.send('typecat-ready', st),
+
   /* 宠物窗 → 主进程 */
   skinChanged: (id) => ipcRenderer.send('skin-changed', id),
   skinList: () => ipcRenderer.invoke('skins-list'),

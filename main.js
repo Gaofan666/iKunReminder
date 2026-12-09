@@ -108,6 +108,8 @@ const DIAG = (function () {
     /* --diag-petskin=<id>：自检时指定桌面宠物用哪个形象（用来肉眼确认某个皮肤画得对不对） */
     m = /^--diag-petskin=(.+)$/.exec(a);
     if (m) out.petskin = m[1];
+    /* --diag-typecat：打字猫模式全链路自检（引擎 / 事件流 / 全局钩子 / 菜单 / 退回） */
+    if (a === '--diag-typecat') out.typecat = true;
     /* --diag-tab=home|todo|settings：自检时切到指定页再截图 */
     m = /^--diag-tab=(home|todo|diary|arxiv|settings)$/.exec(a);
     if (m) out.tab = m[1];
@@ -470,6 +472,19 @@ const PET_SIZES = {
 let petSize = 'max';
 let petOn = false;          // 用户是否勾选了「桌面宠物」
 let petTop = false;         // 桌宠「始终最前」：默认关，保持系统原本的置顶规则
+/* 打字猫模式：'chick' = 默认小鸡；'typecat' = KuroCat 2D 打字猫（键鼠同步，
+   引擎是 vendored 的 KuroCat 开源代码，MIT，见 kurocat/LICENSE-KuroCat.txt）。
+   开着的时候主进程挂一个全局键鼠钩子（uiohook-napi，Win10/11），
+   把键盘/鼠标事件喂给宠物窗里的引擎 —— 你敲键盘它也敲。 */
+let petMode = 'chick';
+let typecatPrivacy = false; // 打字猫隐私模式：只拍键不显示具体键位/气泡内容
+/* 打字猫的窗口尺寸（逻辑 DIP）：引擎设计画布 420×440，按宠物大小档位给三档。
+   小鸡那套 150×170 装不下「猫 + 键盘」的场景。 */
+const TYPECAT_SIZES = {
+  max: { w: 420, h: 440 },
+  mid: { w: 350, h: 366 },
+  min: { w: 294, h: 308 }
+};
 let petTopTimer = null;     // 「始终最前」的看门狗定时器
 /* 到点提醒正占着前台吗（提醒窗置顶显示中）。
    ⚠️ 以前是拿 win.isAlwaysOnTop() 当这个判据的，但那个标记在「提醒没关就把窗口收进托盘」
@@ -504,8 +519,37 @@ function savePetPos(x, y) {
   const f = petPosFile();
   if (!f) return;
   try {
-    fs.writeFileSync(f, JSON.stringify({ x: Math.round(x), y: Math.round(y) }), 'utf8');
+    fs.writeFileSync(f, JSON.stringify({ x: Math.round(x), y: Math.round(y), mode: petMode, privacy: typecatPrivacy }), 'utf8');
   } catch (e) { /* 存不上不致命 */ }
+}
+
+/* 打字猫模式 / 隐私开关的持久化（跟宠物位置存同一个文件，读的时候合并） */
+function loadPetPrefs() {
+  const f = petPosFile();
+  if (!f) return;
+  try {
+    const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (j && (j.mode === 'typecat' || j.mode === 'chick')) petMode = j.mode;
+    if (j && typeof j.privacy === 'boolean') typecatPrivacy = j.privacy;
+  } catch (e) { /* 第一次没有就保持默认 */ }
+}
+
+function savePetPrefs() {
+  const f = petPosFile();
+  if (!f) return;
+  try {
+    let j = {};
+    try { j = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (e) { }
+    j.mode = petMode;
+    j.privacy = typecatPrivacy;
+    fs.writeFileSync(f, JSON.stringify(j), 'utf8');
+  } catch (e) { }
+}
+
+/* 当前模式下宠物窗该多大（小鸡 150×170 那套 / 打字猫 420×440 那套） */
+function petWindowSize() {
+  if (petMode === 'typecat') return TYPECAT_SIZES[petSize] || TYPECAT_SIZES.max;
+  return PET_SIZES[petSize] || PET_SIZES.max;
 }
 
 /* 保存的位置还在不在「某块屏的可用区」里：拔掉显示器 / 改分辨率后，旧坐标可能
@@ -2384,6 +2428,63 @@ function createWindow() {
             out['7-收尾'] = { petTop: petTop, 看门狗还在吗: !!petTopTimer };
             diagLog('pettop', out);
             setPetOn(false);
+          }
+          /* ============ 打字猫模式（--diag-typecat） ============
+             验证 KuroCat 2D 引擎集成整条链路：
+             1) 进模式后引擎真的实例化、画布有内容（猫+键盘画出来了）；
+             2) 事件流通：主进程喂 keyDown/keyUp/mouseMove/mouseDown/mouseUp 都被引擎收到；
+             3) 全局键鼠钩子（uiohook-napi）跟着模式挂起；
+             4) 宠物右键 / 托盘菜单里有「打字猫模式」入口；
+             5) 退回小鸡：画布换回来、钩子摘掉。 */
+          if (DIAG.typecat) {
+            const wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+            const out = {};
+            setPetOn(true);
+            for (let pi = 0; pi < 40; pi++) {
+              if (petWin && !petWin.isDestroyed() && petWin.isVisible()) break;
+              await wait(250);
+            }
+            setPetMode('typecat');
+            await wait(1500);
+            const probe = await petWin.webContents.executeJavaScript(
+              '(function(){try{var k=window.kunkunKuro,c=document.getElementById("kuro");' +
+              'var eng=k&&k.engine&&k.engine();' +
+              'var n=0;try{var x=c.getContext("2d");var d=x.getImageData(0,0,c.width,c.height).data;' +
+              'for(var j=3;j<d.length;j+=160){if(d[j]>0){n++;}}}catch(e){n=-1}' +
+              'return {lib:!!window.KuroCat2D,kuro:!!k,active:!!(k&&k.isActive()),engine:!!eng,' +
+              'canvasSize:c.width+"x"+c.height,visible:c.style.display!=="none",solidPixels:n,' +
+              'received:window.__kuroDiag?window.__kuroDiag.received:-1};}catch(e){return {err:String(e&&e.message||e)}}})()',
+              true);
+            out['1-引擎起来了吗'] = probe;
+            petWin.webContents.send('kuro-input', { kind: 'keyDown', vk: 0x41, repeat: false });
+            petWin.webContents.send('kuro-input', { kind: 'keyUp', vk: 0x41 });
+            petWin.webContents.send('kuro-input', { kind: 'mouseMove', x: 200, y: 200, nx: 0.5, ny: 0.5 });
+            petWin.webContents.send('kuro-input', { kind: 'mouseDown', button: 'left' });
+            petWin.webContents.send('kuro-input', { kind: 'mouseUp', button: 'left' });
+            await wait(500);
+            const r2 = await petWin.webContents.executeJavaScript(
+              '(function(){return window.__kuroDiag?window.__kuroDiag.received:-1})()', true);
+            out['2-事件流通了'] = { received: r2, 期望: 5 };
+            out['3-全局钩子挂上了'] = { on: !!kuroHookApi };
+            /* 截一张打字猫的图，肉眼确认猫和键盘画出来了 */
+            try {
+              const img = await petWin.webContents.capturePage();
+              const diagDir = path.join(__dirname, '.diag');
+              try { fs.mkdirSync(diagDir, { recursive: true }); } catch (e) { }
+              fs.writeFileSync(path.join(diagDir, 'typecat.png'), img.toPNG());
+              out['3b-截图'] = { saved: '.diag/typecat.png', bytes: img.toPNG().length };
+            } catch (e) { out['3b-截图'] = { err: String(e && e.message || e) }; }
+            out['4-菜单里有吗'] = petMenuSummary().filter(function (s) { return s.indexOf('打字猫') >= 0; });
+            setPetMode('chick');
+            await wait(300);
+            out['5-退回小鸡'] = {
+              mode: petMode, hookOff: !kuroHookApi,
+              petCanvasBack: await petWin.webContents.executeJavaScript(
+                '(function(){var c=document.getElementById("pet");var k=document.getElementById("kuro");' +
+                'return c.style.display!=="none"&&k.style.display==="none"})()', true)
+            };
+            setPetOn(false);
+            diagLog('typecat-diag', out);
           }
           /* ============ 备忘延期统计 + 延期原因（--diag-late） ============
              造一条【已经过了截止时间】的备忘（截止 = N 小时前、只提醒一次），
@@ -7298,6 +7399,7 @@ function refreshTrayMenu() {
   const tpl = [
     { label: '显示主界面', click: showWindow },
     { label: '桌面宠物（独立小窗，可与主界面同时显示）', type: 'checkbox', checked: petOn, click: (mi) => setPetOn(mi.checked) },
+    { label: '🐱 打字猫模式（键鼠同步）', type: 'checkbox', checked: petMode === 'typecat', click: (mi) => setPetMode(mi.checked ? 'typecat' : 'chick') },
     { label: '桌面日历（桌面挂件：左边备忘录 + 右边月历）', type: 'checkbox', checked: calOn, click: (mi) => setCalOn(mi.checked, true) },
     { type: 'separator' },
     { label: '🕰 十二时辰对照表', click: () => { showWindow(); send('show-shichen'); } },
@@ -7435,8 +7537,9 @@ function petTargetArea() {
 
 function createPetWindow() {
   if (petWin && !petWin.isDestroyed()) return petWin;
+  loadPetPrefs();                            // 打字猫模式 / 隐私开关（只读文件，很便宜）
   const t = petTargetArea();
-  const sz = PET_SIZES[petSize] || PET_SIZES.max;
+  const sz = petWindowSize();
   const k = realUiK(t.display);
   /* 宠物窗用「档案逻辑尺寸」（150×170 DIP，见 petWindowBox）。它是桌面上的摆件：
      窗口的物理大小 = 逻辑尺寸 × 本屏像素比，而页面里 fit 里带着同一个像素比因子，
@@ -7504,8 +7607,8 @@ function createPetWindow() {
     moveTimer = setTimeout(() => { moveTimer = null; layoutPetWin(true); }, 180);
   });
 
-  petWin.on('show', () => { if (petWin) petWin.webContents.send('pet-win-visible', true); });
-  petWin.on('hide', () => { if (petWin) petWin.webContents.send('pet-win-visible', false); hideBubble(); });
+  petWin.on('show', () => { if (petWin) petWin.webContents.send('pet-win-visible', true); syncKuroHook(); });
+  petWin.on('hide', () => { if (petWin) petWin.webContents.send('pet-win-visible', false); hideBubble(); syncKuroHook(); });
   petWin.on('closed', () => { petWin = null; petBooted = false; hideBubble(); });
   return petWin;
 }
@@ -7515,7 +7618,7 @@ function layoutPetWin(keepCenter) {
   if (!petWin || petWin.isDestroyed()) return null;
   const b = petWin.getBounds();
   const d = displayOf(b.x + Math.max(1, b.width) / 2, b.y + Math.max(1, b.height) / 2);
-  const sz = PET_SIZES[petSize] || PET_SIZES.max;
+  const sz = petWindowSize();
   const px = (d && d.scaleFactor) || 1;
   const kNew = realUiK(d);
   /* 窗口逻辑尺寸就用档位本身（150×170 DIP）：物理大小是它的 px 倍，
@@ -7564,6 +7667,7 @@ function setPetOn(on) {
   else {
     hideBubble();
     if (petWin && !petWin.isDestroyed()) petWin.hide();
+    syncKuroHook();                       // 宠物关了：打字猫的全局钩子也要摘掉
   }
   refreshTrayMenu();
   if (win && !win.isDestroyed()) win.webContents.send('pet-on-changed', petOn);
@@ -7579,6 +7683,9 @@ function showPet() {
     if (!petOn || !petWin || petWin.isDestroyed()) return;
     petWin.webContents.send('pet-win-sound', petSoundOn);
     petWin.webContents.send('pet-win-skin', petSkin);
+    /* 上次退出时是打字猫模式：这次直接进模式（引擎由 pet-kuro.js 自建） */
+    petWin.webContents.send('pet-win-mode', petMode);
+    petWin.webContents.send('kuro-privacy', typecatPrivacy);
     const ph = petHome || petWin.getBounds();
     petWin.webContents.send('pet-win-display', petDisplayInfo(displayOf(ph.x, ph.y)));
   });
@@ -7646,6 +7753,166 @@ function setPetSize(name) {
   return petSize;
 }
 
+/* ------------------------------------------------------------ 打字猫模式
+   小鸡 ↔ 打字猫切换。切到打字猫会：换窗口尺寸（420×440 那套）→ 通知宠物窗
+   换渲染引擎 → 挂全局键鼠钩子。全局钩子只在这一模式下挂（见 syncKuroHook）。 */
+function setPetMode(mode) {
+  if ((mode !== 'chick' && mode !== 'typecat') || mode === petMode) return petMode;
+  petMode = mode;
+  savePetPrefs();
+  if (petOn && petWin && !petWin.isDestroyed()) {
+    layoutPetWin(true);                                    // 换尺寸（锚点居中）
+    petWin.webContents.send('pet-win-mode', petMode);
+    petWin.webContents.send('kuro-privacy', typecatPrivacy);
+  }
+  syncKuroHook();
+  refreshTrayMenu();
+  return petMode;
+}
+
+function setTypecatPrivacy(on) {
+  typecatPrivacy = !!on;
+  savePetPrefs();
+  if (petWin && !petWin.isDestroyed()) petWin.webContents.send('kuro-privacy', typecatPrivacy);
+  refreshTrayMenu();
+  return typecatPrivacy;
+}
+
+/* ------------------------------------- 打字猫的全局键鼠钩子（uiohook-napi）
+   只在「宠物开着 + 打字猫模式 + 窗口可见」时挂起。事件流：
+     keyDown {vk, repeat} / keyUp {vk}        —— uiohook 给的是 Windows 扫描码，
+                                                 用静态表换算成 catEngine 吃的 VK 码
+     mouseMove {x, y, nx, ny}                 —— nx/ny 是虚拟桌面包围盒上的 0..1
+     mouseDown/Up {button} / mouseWheel {delta}
+   隐私模式开着时不发具体键位，只发 privacyTyping（引擎自己画「双爪盲拍」）。 */
+let kuroHookApi = null;
+let kuroHookStarting = false;
+const kuroDownKeys = new Set();
+let kuroLastMouseMoveAt = 0;
+let kuroVScreen = null;
+let kuroVScreenAt = 0;
+
+function kuroVirtualScreen() {
+  const now = Date.now();
+  if (kuroVScreen && now - kuroVScreenAt < 2000) return kuroVScreen;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const d of screen.getAllDisplays()) {
+    const b = d.bounds;
+    minX = Math.min(minX, b.x); minY = Math.min(minY, b.y);
+    maxX = Math.max(maxX, b.x + b.width); maxY = Math.max(maxY, b.y + b.height);
+  }
+  if (!isFinite(minX) || maxX <= minX || maxY <= minY) { minX = 0; minY = 0; maxX = 1920; maxY = 1080; }
+  kuroVScreen = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+  kuroVScreenAt = now;
+  return kuroVScreen;
+}
+
+/* uiohook 扫描码（含 0xE0xx 扩展码）→ Windows VK */
+const KURO_SCAN2VK = {
+  1: 0x1B, 2: 0x31, 3: 0x32, 4: 0x33, 5: 0x34, 6: 0x35, 7: 0x36, 8: 0x37, 9: 0x38, 10: 0x39, 11: 0x30,
+  12: 0xBD, 13: 0xBB, 14: 0x08, 15: 0x09,
+  16: 0x51, 17: 0x57, 18: 0x45, 19: 0x52, 20: 0x54, 21: 0x59, 22: 0x55, 23: 0x49, 24: 0x4F, 25: 0x50,
+  26: 0xDB, 27: 0xDD, 28: 0x0D, 29: 0xA2,
+  30: 0x41, 31: 0x53, 32: 0x44, 33: 0x46, 34: 0x47, 35: 0x48, 36: 0x4A, 37: 0x4B, 38: 0x4C,
+  39: 0xBA, 40: 0xDE, 41: 0xC0, 42: 0xA0, 43: 0xDC,
+  44: 0x5A, 45: 0x58, 46: 0x43, 47: 0x56, 48: 0x42, 49: 0x4E, 50: 0x4D,
+  51: 0xBC, 52: 0xBE, 53: 0xBF, 54: 0xA1, 55: 0x6A, 56: 0xA4, 57: 0x20, 58: 0x14,
+  59: 0x70, 60: 0x71, 61: 0x72, 62: 0x73, 63: 0x74, 64: 0x75, 65: 0x76, 66: 0x77, 67: 0x78, 68: 0x79,
+  69: 0x90, 70: 0x91,
+  71: 0x67, 72: 0x68, 73: 0x69, 74: 0x6D, 75: 0x64, 76: 0x65, 77: 0x66, 78: 0x6B,
+  79: 0x61, 80: 0x62, 81: 0x63, 82: 0x60, 83: 0x6E,
+  87: 0x77, 88: 0x78,
+  /* 0xE0xx 扩展键（方向键 / Home 区 / 右侧修饰键 / 小键盘Enter等） */
+  3612: 0x0D, 3613: 0xA3, 3637: 0x6F, 3639: 0x2C, 3640: 0xA5,
+  3655: 0x24, 3657: 0x21, 3663: 0x23, 3665: 0x22, 3666: 0x2D, 3667: 0x2E,
+  3675: 0x5B, 3676: 0x5C,
+  57416: 0x26, 57419: 0x25, 57421: 0x27, 57424: 0x28,
+  60999: 0x24, 61000: 0x26, 61001: 0x21, 61003: 0x25, 61005: 0x27,
+  61007: 0x23, 61008: 0x28, 61009: 0x22, 61010: 0x2D, 61011: 0x2E
+};
+const KURO_MOUSE_BTN = { 1: 'left', 2: 'right', 3: 'middle' };
+
+function kuroForward(ev) {
+  if (!petWin || petWin.isDestroyed() || petMode !== 'typecat' || !petWin.isVisible()) return;
+  try { petWin.webContents.send('kuro-input', ev); } catch (e) { }
+}
+
+function startKuroHook() {
+  if (kuroHookApi || kuroHookStarting) return;
+  kuroHookStarting = true;
+  try {
+    const { uIOhook, EventType } = require('uiohook-napi');
+    const onKeyDown = (e) => {
+      const vk = KURO_SCAN2VK[e.keycode];
+      if (vk == null) return;
+      const repeat = kuroDownKeys.has(vk);
+      kuroDownKeys.add(vk);
+      if (typecatPrivacy) { if (!repeat) kuroForward({ kind: 'privacyTyping' }); return; }
+      kuroForward({ kind: 'keyDown', vk: vk, repeat: repeat });
+    };
+    const onKeyUp = (e) => {
+      const vk = KURO_SCAN2VK[e.keycode];
+      if (vk == null) return;
+      kuroDownKeys.delete(vk);
+      if (typecatPrivacy) return;
+      kuroForward({ kind: 'keyUp', vk: vk });
+    };
+    const onMouseMove = (e) => {
+      const now = Date.now();
+      if (now - kuroLastMouseMoveAt < 16) return;          // ≈60Hz 上限，够顺滑又不淹 IPC
+      kuroLastMouseMoveAt = now;
+      const vs = kuroVirtualScreen();
+      const nx = Math.max(0, Math.min(1, (e.x - vs.x) / vs.w));
+      const ny = Math.max(0, Math.min(1, (e.y - vs.y) / vs.h));
+      kuroForward({ kind: 'mouseMove', x: e.x, y: e.y, nx: nx, ny: ny });
+    };
+    const onMouseDown = (e) => {
+      const b = KURO_MOUSE_BTN[e.button];
+      if (b) kuroForward({ kind: 'mouseDown', button: b });
+    };
+    const onMouseUp = (e) => {
+      const b = KURO_MOUSE_BTN[e.button];
+      if (b) kuroForward({ kind: 'mouseUp', button: b });
+    };
+    const onMouseWheel = (e) => {
+      kuroForward({ kind: 'mouseWheel', delta: e.rotation || 0 });
+    };
+    uIOhook.on(EventType.EVENT_KEY_PRESSED, onKeyDown);
+    uIOhook.on(EventType.EVENT_KEY_RELEASED, onKeyUp);
+    uIOhook.on(EventType.EVENT_MOUSE_MOVED, onMouseMove);
+    uIOhook.on(EventType.EVENT_MOUSE_PRESSED, onMouseDown);
+    uIOhook.on(EventType.EVENT_MOUSE_RELEASED, onMouseUp);
+    uIOhook.on(EventType.EVENT_MOUSE_WHEEL, onMouseWheel);
+    uIOhook.start();
+    kuroHookApi = { stop: () => { try { uIOhook.stop(); } catch (e) { } } };
+    diagLog('typecat-hook', { on: true });
+  } catch (err) {
+    diagLog('typecat-hook-error', String(err && err.message || err));
+    kuroHookApi = null;
+    /* 原生钩子起不来（预编译缺失 / 被安全软件拦）→ 退回小鸡模式，别让宠物卡死 */
+    if (petMode === 'typecat') {
+      petMode = 'chick';
+      savePetPrefs();
+      if (petWin && !petWin.isDestroyed()) petWin.webContents.send('pet-win-mode', 'chick');
+      refreshTrayMenu();
+    }
+  } finally {
+    kuroHookStarting = false;
+  }
+}
+
+function stopKuroHook() {
+  if (kuroHookApi) { kuroHookApi.stop(); kuroHookApi = null; }
+  kuroDownKeys.clear();
+}
+
+function syncKuroHook() {
+  const want = petOn && petMode === 'typecat' &&
+    petWin && !petWin.isDestroyed() && petWin.isVisible();
+  if (want && !kuroHookApi) startKuroHook();
+  else if (!want && kuroHookApi) stopKuroHook();
+}
+
 /* ------------------------------------------------------------ 宠物形象 */
 function setPetSkin(id) {
   if (typeof id !== 'string' || !id) return currentSkin;
@@ -7658,6 +7925,16 @@ function setPetSkin(id) {
 
 /* 主界面「宠物形象」下拉框切换 → 主进程统一改桌面宠物（缺这条桌面宠物就不会变） */
 ipcMain.on('skin-changed', (e, id) => { setPetSkin(id); });
+
+/* 打字猫引擎上报启动结果：失败（引擎/钩子起不来）就退回小鸡模式 */
+ipcMain.on('typecat-ready', (e, st) => {
+  if (!st || st.ok) {
+    diagLog('typecat-ready', { ok: true });
+    return;
+  }
+  diagLog('typecat-ready-fail', String(st.error || ''));
+  if (petMode === 'typecat') setPetMode('chick');
+});
 
 /* ============================================================== 桌面日历
    桌面上的待办日历挂件：左边备忘录、右边月历，每天格子里按优先级画当天的待办。
@@ -8297,6 +8574,21 @@ function petMenuTemplate() {
     type: 'checkbox',
     checked: petTop,
     click: (mi) => { setPetTop(!!mi.checked); }
+  });
+  /* 打字猫模式：KuroCat 2D 引擎（键鼠同步），隐私模式只拍键不显示键位 */
+  tpl.push({ type: 'separator' });
+  tpl.push({
+    label: '🐱 打字猫模式（键鼠同步）',
+    type: 'checkbox',
+    checked: petMode === 'typecat',
+    click: (mi) => { setPetMode(mi.checked ? 'typecat' : 'chick'); }
+  });
+  tpl.push({
+    label: '🙈 打字猫隐私模式',
+    type: 'checkbox',
+    checked: typecatPrivacy,
+    enabled: petMode === 'typecat',
+    click: (mi) => { setTypecatPrivacy(!!mi.checked); }
   });
   tpl.push({ type: 'separator' });
   tpl.push({ label: '退出', click: quitApp });
@@ -9704,11 +9996,15 @@ function sha256FileSync(file) {
   return h.digest('hex');
 }
 
-/* 这个版本能不能走增量（下载前判定） */
+/* 这个版本能不能走增量（下载前判定）。
+   增量包两种形态：
+   · 纯 asar（老规矩）：要求本机安装形态也没有 unpacked 目录（原生模块时代之前）
+   · asar + unpacked 补丁包（清单里 asar.unpacked 有 url/sha256）：新旧安装形态都能换 */
 function asarIncrementEligible(m) {
   if (!app.isPackaged) return false;                       // 开发环境没有安装目录，别替
   if (!m || !m.asar || !m.asar.url || !m.asar.sha256) return false;
   if (String(m.asar.runtime || '') !== String(process.versions.electron)) return false;
+  if (m.asar.unpacked && m.asar.unpacked.url && m.asar.unpacked.sha256) return true;
   try {
     if (fs.existsSync(path.join(path.dirname(targetAsarPath()), 'app.asar.unpacked'))) return false;
   } catch (e) { return false; }
@@ -9749,9 +10045,25 @@ async function downloadAsarIncrement() {
     clearPendingAsar();
     throw new Error('增量包校验不通过（可能没下全），请重试');
   }
+  /* 清单里带 unpacked 补丁包（原生模块时代）：一并下载校验，swap 时解压到 resources */
+  let hasUnpacked = false;
+  if (m.asar.unpacked && m.asar.unpacked.url && m.asar.unpacked.sha256) {
+    const upOut = path.join(dir, 'unpacked.zip');
+    const got2 = await fetchToFile(m.asar.unpacked.url, upOut, 0, m.asar.unpacked.size || 0, function (done, tot) {
+      if (!tot) return;
+      const pc = Math.floor(done / tot * 100);
+      if (pc !== updatePercent) { updatePercent = Math.min(99, pc); pushUpdate(); }
+    });
+    if (m.asar.unpacked.size && got2 !== m.asar.unpacked.size) throw new Error('unpacked 补丁包大小不对（可能没下全）');
+    if (sha256FileSync(upOut) !== m.asar.unpacked.sha256) {
+      clearPendingAsar();
+      throw new Error('unpacked 补丁包校验不通过，请重试');
+    }
+    hasUnpacked = true;
+  }
   try {
     fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({
-      version: m.version, sha256: m.asar.sha256, at: Date.now()
+      version: m.version, sha256: m.asar.sha256, unpacked: hasUnpacked, at: Date.now()
     }), 'utf8');
   } catch (e) {
     throw new Error('增量包元数据写不进去：' + String((e && e.message) || e));
@@ -9788,34 +10100,56 @@ function maybeSpawnAsarSwap(reason) {
   const target = targetAsarPath();
   const bak = target + '.bak';
   const ps1 = path.join(app.getPath('temp'), 'ikun-asar-swap.ps1');
+  /* unpacked 补丁包（原生模块时代）：存在就一起换（旧目录先改名备份，失败可回滚） */
+  const unpackedZip = path.join(dir, 'unpacked.zip');
+  const hasUnpacked = fs.existsSync(unpackedZip);
+  const resDir = path.dirname(target);
   /* q() 把路径转成 PowerShell 单引号字面量（路径里出现单引号的概率≈0，仍防御一下） */
   const q = function (p) { return "'" + String(p).replace(/'/g, "''") + "'"; };
   const script = [
-    "$ErrorActionPreference = 'SilentlyContinue'",
+    "$ErrorActionPreference = 'Stop'",
     '$T = ' + q(target),
     '$N = ' + q(newAsar),
     '$B = ' + q(bak),
     '$E = ' + q(exePath),
     '$L = ' + q(lock),
+    '$R = ' + q(resDir),
+    '$U = ' + q(hasUnpacked ? unpackedZip : ''),
     'if (Test-Path $L) { exit 0 }',
     "Set-Content -Path $L -Value 'running'",
-    '$tries = 0',
-    'while ($true) {',
-    '  Move-Item -Force $T $B',
-    '  if (Test-Path $B) { break }',
-    '  $tries++',
-    '  if ($tries -ge 90) { Remove-Item $L -Force; exit 1 }',
-    '  Start-Sleep -Seconds 1',
-    '}',
-    'Copy-Item -Force $N $T',
-    'if ((-not (Test-Path $T)) -or ((Get-Item $T).Length -ne (Get-Item $N).Length)) {',
-    '  Move-Item -Force $B $T',
+    'try {',
+    '  $tries = 0',
+    '  while ($true) {',
+    '    try { Move-Item -Force -ErrorAction Stop $T $B; break } catch { }',
+    '    $tries++',
+    '    if ($tries -ge 90) { Remove-Item $L -Force -ErrorAction SilentlyContinue; exit 1 }',
+    '    Start-Sleep -Seconds 1',
+    '  }',
+    '  Copy-Item -Force $N $T',
+    '  if ((-not (Test-Path $T)) -or ((Get-Item $T).Length -ne (Get-Item $N).Length)) { throw "asar copy failed" }',
+    '  if ($U -ne "") {',
+    '    $UP = Join-Path $R "app.asar.unpacked"',
+    '    $UPB = $UP + ".bak"',
+    '    if (Test-Path $UP) { Move-Item -Force -ErrorAction SilentlyContinue $UP $UPB }',
+    '    Expand-Archive -Path $U -DestinationPath $R -Force',
+    '    if (-not (Test-Path $UP)) { throw "unpacked extract failed" }',
+    '    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $UPB',
+    '  }',
+    '  Remove-Item -Force -ErrorAction SilentlyContinue $B',
+    '  Remove-Item $L -Force',
+    '  Start-Process -FilePath $E -WorkingDirectory (Split-Path $E)',
+    '  exit 0',
+    '} catch {',
+    "  $ErrorActionPreference = 'SilentlyContinue'",
+    '  # 回滚：新 asar 删掉，备份挪回来；unpacked 旧目录同理',
+    '  if (Test-Path $T) { Remove-Item -Force -ErrorAction SilentlyContinue $T }',
+    '  if (Test-Path $B) { Move-Item -Force $B $T }',
+    '  $UP = Join-Path $R "app.asar.unpacked"',
+    '  if ((-not (Test-Path $UP)) -and (Test-Path ($UP + ".bak"))) { Move-Item -Force ($UP + ".bak") $UP }',
     '  Remove-Item $L -Force',
     '  exit 1',
     '}',
-    'Remove-Item $L -Force',
-    'Start-Process -FilePath $E -WorkingDirectory (Split-Path $E)',
-    'exit 0'
+    'exit 1'
   ].join('\r\n') + '\r\n';
   /* 带 BOM 写，防 PowerShell 对无 BOM 文件按 ANSI 误读（安装协议乱码同款坑） */
   try {
@@ -11997,6 +12331,8 @@ if (!gotLock) {
   /* 退出前窗口会被关掉，先记下来；色温的还原也放在这里做（见下） */
   app.on('before-quit', (e) => {
     quitting = true;
+    /* 打字猫的全局键鼠钩子必须摘掉，别留个钩着系统的僵尸线程 */
+    try { stopKuroHook(); } catch (err) { }
     /* 科研动态：停掉定时器、关掉数据库，别留半截写入 */
     try { if (arxivSvc) arxivSvc.dispose(); } catch (err) { }
     try { if (arxivDb) arxivDb.close(); } catch (err) { }

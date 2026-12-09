@@ -11,7 +11,43 @@
   var bridge = window.kunkunPetWindow;
   var PET = window.kunkunPet;
   var canvas = document.getElementById('pet');
+  var kuroCanvas = document.getElementById('kuro');
   if (!bridge || !PET || !canvas) return;
+
+  /* ---------------------------------------------------------------- 打字猫模式
+     'chick' = 默认小鸡（pet-draw）；'typecat' = KuroCat 2D 打字猫（pet-kuro.js）。
+     切模式时两个画布二选一显示，动画循环也二选一跑。 */
+  var petMode = 'chick';
+  function activeCanvas() { return petMode === 'typecat' ? kuroCanvas : canvas; }
+
+  function setMode(m) {
+    if (m !== 'chick' && m !== 'typecat') return;
+    if (m === petMode) return;
+    petMode = m;
+    var kuro = window.kunkunKuro;
+    if (m === 'typecat') {
+      stop();                                   // 停小鸡的动画循环
+      if (kuro && kuro.enter()) {
+        canvas.style.display = 'none';
+        kuroCanvas.style.display = 'block';
+        mask = null;                            // 画布换了，旧掩码作废
+        reportHit(false);
+      } else {
+        /* 引擎加载失败 → 回小鸡，并告诉主进程（托盘气泡提示） */
+        petMode = 'chick';
+        bridge.typecatStatus && bridge.typecatStatus({ ok: false, error: 'engine-load-failed' });
+      }
+    } else {
+      if (kuro) kuro.exit();
+      kuroCanvas.style.display = 'none';
+      canvas.style.display = 'block';
+      mask = null;
+      reportHit(false);
+      applyFit();
+      start();
+    }
+  }
+
 
   /* ---------------------------------------------------------------- 画布 */
   var k = 1;        // 本屏缩放因子（主进程给的权威值）
@@ -84,10 +120,11 @@
 
   /* 重建掩码：一次 getImageData 读整张画布，按 MASK_STEP 采样成 0/1 的粗格子 */
   function buildHitMask() {
+    var cv = activeCanvas();
     try {
-      var w = canvas.width, h = canvas.height;
+      var w = cv.width, h = cv.height;
       if (!w || !h) { mask = null; return false; }
-      var img = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+      var img = cv.getContext('2d').getImageData(0, 0, w, h).data;
       var mw = Math.ceil(w / MASK_STEP), mh = Math.ceil(h / MASK_STEP);
       var m = new Uint8Array(mw * mh);
       for (var gy = 0; gy < mh; gy++) {
@@ -111,20 +148,22 @@
 
   /* 掩码还能用吗？尺寸变了或过期了就重建（重建本身最多每 MASK_REBUILD_MS 一次） */
   function hitMaskReady() {
-    if (!mask || maskCw !== canvas.width || maskCh !== canvas.height) return buildHitMask();
+    var cv = activeCanvas();
+    if (!mask || maskCw !== cv.width || maskCh !== cv.height) return buildHitMask();
     if (Date.now() - maskAt > MASK_REBUILD_MS) return buildHitMask();
     return true;
   }
 
   function overPet(clientX, clientY) {
+    var cv = activeCanvas();
     try {
-      var r = canvas.getBoundingClientRect();
+      var r = cv.getBoundingClientRect();
       if (!r.width || !r.height) return false;
-      var sx = (clientX - r.left) * canvas.width / r.width;
-      var sy = (clientY - r.top) * canvas.height / r.height;
+      var sx = (clientX - r.left) * cv.width / r.width;
+      var sy = (clientY - r.top) * cv.height / r.height;
       if (!hitMaskReady()) {
         /* 掩码建不起来（画布还没画好之类）→ 退回逐点回读，别把桌宠变成点不动的 */
-        var ctx = canvas.getContext('2d');
+        var ctx = cv.getContext('2d');
         for (var i = 0; i < HIT_OFFS.length; i++) {
           var x = Math.round(sx + HIT_OFFS[i][0]), y = Math.round(sy + HIT_OFFS[i][1]);
           if (x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) continue;
@@ -182,8 +221,18 @@
   bridge.onMood(function (m) { setMood(m || 'idle'); });
   bridge.onSkin(function (id) { loadSkin(id); });
   bridge.onSize(function () { applyFit(); });          // 窗口尺寸变了，重算画布
-  bridge.onSound(function (on) { PET.setSoundOn(!!on); });
-  bridge.onVisibility(function (v) { if (v) start(); else stop(); });
+  bridge.onMode(function (m) { setMode(m); });         // 小鸡 ↔ 打字猫切换
+  bridge.onKuroPrivacy(function (on) {
+    if (window.kunkunKuro) window.kunkunKuro.setPrivacy(!!on);
+  });
+  bridge.onSound(function (on) {
+    PET.setSoundOn(!!on);
+    if (window.kunkunKuro) window.kunkunKuro.setSound(!!on);
+  });
+  bridge.onVisibility(function (v) {
+    if (v) { if (petMode === 'chick') start(); }       // 打字猫引擎自驱，不用小鸡循环
+    else stop();
+  });
   bridge.onDisplayInfo(function (info) {
     if (!info) return;
     dpr = Number(info.realPixelRatio) || window.devicePixelRatio || 1;
@@ -249,7 +298,10 @@
     if (info) {
       dpr = Number(info.realPixelRatio) || window.devicePixelRatio || 1;
       k = Number(info.realScale) > 0 ? Number(info.realScale) : 1;
-      if (typeof info.sound === 'boolean') PET.setSoundOn(info.sound);
+      if (typeof info.sound === 'boolean') {
+        PET.setSoundOn(info.sound);
+        if (window.kunkunKuro) window.kunkunKuro.setSound(info.sound);
+      }
       if (info.skin) loadSkin(info.skin);
     }
     applyFit();
