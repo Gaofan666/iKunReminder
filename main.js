@@ -9642,6 +9642,10 @@ ipcMain.handle('open-data-dir', () => {
 
 /* 选一段自定义提醒音乐：只把路径交回页面，文件本身不拷贝、不上传。
    用户取消返回空串（页面据此什么都不改）。 */
+/* 给渲染层同步查版本号（sendSync）：顶栏徽标 / 关于小字都用它，
+   v4.8.8 前这两处硬编码 v4.7 一直没跟上，改从 app.getVersion() 统一取。 */
+ipcMain.on('app-version', (e) => { e.returnValue = app.getVersion(); });
+
 ipcMain.handle('pick-music', async () => {
   try {
     const r = await dialog.showOpenDialog(win && !win.isDestroyed() ? win : null, {
