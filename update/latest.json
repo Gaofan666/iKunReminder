@@ -1,32 +1,32 @@
 {
-  "version": "4.8.8",
-  "releaseDate": "2026-12-14T01:18:47.354Z",
-  "notes": "## iKunReminder v4.8.8\n\n### 🐾 修复：拖一下宠物，形象选择就被重置（朋友报的 bug）\n\n**现象**：打字猫模式下换好了喜欢的形象，重启电脑后又变回默认黑猫。\n\n**根因**：形象选择和宠物位置存同一个文件。保存「宠物位置」的代码是整份重写，\n唯独漏掉了「形象」这个字段——所以只要拖动过一次宠物，形象选择就被抹掉了。\n每次开机都回黑猫，就是这么来的。\n\n**修复**：保存位置前先读旧内容合并再写，形象、模式、隐私开关一个都不会丢。\n现在选好的形象会一直记住，重启也不变。\n\n### 📥 升级\n\n- 从 v4.7.13 及以上：应用内「检查更新」走增量\n- 新装：下载下面的安装包分卷\n",
-  "size": 128076303,
-  "sha512": "Sds/OEoVVG3aYYZRGGA66zqN0C37EzQ/ICa2MLpVJQao43dg/Ec4DkGAyk86HdVAnS+vhhcrPPXj8L3inAdKbQ==",
+  "version": "4.8.9",
+  "releaseDate": "2026-12-14T01:31:26.339Z",
+  "notes": "## iKunReminder v4.8.9\n\n### 🏷️ 修复：两处版本号显示没跟着更新（朋友截图报的 bug）\n\n软件左上角的版本徽标和设置页「关于」那行小字一直显示 v4.7——那是很早以前\n硬编码进去的字符串，发版时没人记得改它。\n\n本版起版本号统一从程序本体读取（和「软件更新」页同一个来源），\n以后发新版这两处自动跟上，再也不会显示旧版本号。\n\n### 📥 升级\n\n- 从 v4.7.13 及以上：应用内「检查更新」走增量\n- 新装：下载下面的安装包分卷\n",
+  "size": 128076318,
+  "sha512": "rdVPJSzq+wIf0R9CGBekXCXtrElS0Wg2YTJ4Mk8Ih0iuOGAzIwRnOzsWSkYggKwThNDnAiit9lgdfepyoB+VLw==",
   "parts": [
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.8/iKunReminder-setup-v4.8.8.exe.part1",
-      "size": 64038152,
-      "sha512": "erHSLnxsCy3wDbw0cVhOOaF4Vr20A9DYLMlVX7MkN/Pj0nvk7Sn/L6NXvlck9XLOv3S3tey5c4ZlThn8lY0OXg==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.9/iKunReminder-setup-v4.8.9.exe.part1",
+      "size": 64038159,
+      "sha512": "tSXK2oPfEo72VoqWJFVjkqfE2sHR1BlcVTZtzdSLtDWOIGAX7xIGxW68RrdNCsxJNkzkRegq87HGbbCOk9V9VA==",
       "index": 1
     },
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.8/iKunReminder-setup-v4.8.8.exe.part2",
-      "size": 64038151,
-      "sha512": "EDqJfmxDGzsyF4QrVS9T6+qLvy4sriVRrR68tQvfgFm2zDCdY3YNIBA1FRU/YmgqEaHL9/z3cRHufRXXv17lpg==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.9/iKunReminder-setup-v4.8.9.exe.part2",
+      "size": 64038159,
+      "sha512": "4Ce3EDoAygv0mnz/2G//QcIK7trKYxvGPslkxl496nWVbVwtoLZGIxylyBty+PakmMWT9196Ko+QoPwKI+7sTg==",
       "index": 2
     }
   ],
   "asar": {
-    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.8/iKunReminder-v4.8.8-asar-update.asar",
-    "size": 14300788,
-    "sha256": "3690900eb5ce9000d16aff44b34714664af85dc946a6f8d7f8a48ca235307500",
+    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.9/iKunReminder-v4.8.9-asar-update.asar",
+    "size": 14301923,
+    "sha256": "d1f2db3f7874ad6f65518f80187618a9f34f9dc6576f7d435c7a28eac7eed715",
     "runtime": "44.3.0",
     "unpacked": {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.8/iKunReminder-v4.8.8-asar-unpacked.zip",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.9/iKunReminder-v4.8.9-asar-unpacked.zip",
       "size": 462136,
-      "sha256": "53ba42a43484a173c0476391f5f5d5f6d24d586e8aad74bdd3499150bac5909f"
+      "sha256": "de40ca80187036886dab3b3147ead46e6e5c473fecbe4fc6bc9535c7a1a9ca1b"
     }
   }
 }
