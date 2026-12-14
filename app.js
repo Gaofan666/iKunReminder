@@ -975,6 +975,20 @@
   const native = window.kunkunNative || null;
   if (native) document.body.classList.add('desktop');
 
+  /* 统一版本号来源（v4.8.8）：以前顶栏徽标 / 关于小字硬编码 v4.7，
+     发版不跟上就一直显示旧版本（朋友截图报的）。显示规则沿用更新页：
+     x.y.z 只在结尾是 .0 时缩成 x.y。 */
+  const APP_VER_DISP = (function () {
+    try {
+      const v = (native && native.appVersion) ? String(native.appVersion()) : '';
+      return v ? 'v' + v.replace(/\.0$/, '') : '';
+    } catch (e) { return ''; }
+  })();
+  (function () {
+    const tv = document.getElementById('tbVer');
+    if (tv && APP_VER_DISP) tv.textContent = APP_VER_DISP;
+  })();
+
   /* ============================================================ 提醒事项模型 */
   function itemById(id) {
     for (let i = 0; i < settings.items.length; i++) {
@@ -4365,7 +4379,7 @@
     /* 关于那行：版本 + 版权 + 许可一句话 + 数据都在本机。
        ⚠️ 版权信息只在这里和 LICENSE / 安装向导里出现，发版说明里不提。 */
     if (el.setAbout) {
-      el.setAbout.innerHTML = '别感冒提醒器 v4.7 · © 2026 goafan（goafan@163.com）<br>' +
+      el.setAbout.innerHTML = '别感冒提醒器 ' + (APP_VER_DISP || 'v?') + ' · © 2026 goafan（goafan@163.com）<br>' +
         '个人免费使用，<b>禁止商业用途</b>（PolyForm Noncommercial 1.0.0，商业授权请联系上面邮箱）。' +
         '数据全部存在本机，只有「检查更新」会访问 GitHub。';
     }
