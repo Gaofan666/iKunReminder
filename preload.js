@@ -93,6 +93,8 @@ contextBridge.exposeInMainWorld('kunkunNative', {
   openDataDir: () => ipcRenderer.invoke('open-data-dir'),
   /* 选自定义提醒音乐：只回一个路径，取消=空串 */
   pickMusic: () => ipcRenderer.invoke('pick-music'),
+  /* 版本号（sendSync）：顶栏徽标 / 关于小字统一从 app.getVersion() 取 */
+  appVersion: () => ipcRenderer.sendSync('app-version'),
   /* 提示音已设自定义时的三选一：0=换一个 1=改回默认 2=取消（Esc/关窗也是 2） */
   soundPickChoice: (name, path) => ipcRenderer.invoke('sound-pick-choice', { name: String(name || ''), path: String(path || '') }),
   /* 检索证明附件（图片 / PDF）：选文件（复制进 userData）/ 图片读回 dataURL / 删掉 /
