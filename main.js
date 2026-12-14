@@ -522,7 +522,17 @@ function savePetPos(x, y) {
   const f = petPosFile();
   if (!f) return;
   try {
-    fs.writeFileSync(f, JSON.stringify({ x: Math.round(x), y: Math.round(y), mode: petMode, privacy: typecatPrivacy }), 'utf8');
+    /* v4.8.8：必须先读旧内容合并再写。这个文件和 savePetPrefs（猫种/模式/隐私）
+       共用，以前整份重写没带 catBreed —— 拖一次宠物就把用户选的形象抹掉，
+       下次开机必回黑猫（朋友报的 bug）。 */
+    let j = {};
+    try { j = JSON.parse(fs.readFileSync(f, 'utf8')) || {}; } catch (e) { }
+    j.x = Math.round(x);
+    j.y = Math.round(y);
+    j.mode = petMode;
+    j.privacy = typecatPrivacy;
+    j.catBreed = typecatBreed;
+    fs.writeFileSync(f, JSON.stringify(j), 'utf8');
   } catch (e) { /* 存不上不致命 */ }
 }
 
