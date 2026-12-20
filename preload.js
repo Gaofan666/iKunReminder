@@ -126,6 +126,7 @@ contextBridge.exposeInMainWorld('kunkunNative', {
   onShowDiary: (cb) => ipcRenderer.on('show-diary', () => cb()),
   onShowSettings: (cb) => ipcRenderer.on('show-settings', () => cb()),
   onPower: (cb) => ipcRenderer.on('power', (e, kind) => cb(kind)),
+  getLockState: () => ipcRenderer.invoke('lock-state'),
   onWinVisible: (cb) => ipcRenderer.on('win-visible', (e, vis) => cb(vis)),
 
   /* 皮肤：列出可选皮肤 / 载入某个皮肤的精灵图（主进程读文件，页面不碰磁盘） */
