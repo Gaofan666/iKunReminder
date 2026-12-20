@@ -6034,8 +6034,9 @@
       if (sweptT) renderTodos();
     }
     /* 待办到点检查：跟循环提醒各自独立（待办是「具体某个时刻」，
-       不受「暂停计时」「睡眠暂停」影响 —— 约了几点就是几点） */
-    if (!rt.alertId) {
+       约了几点就是几点）；但睡眠 / 锁屏期间不弹 —— 人不在电脑前，弹了也是白弹，
+       解锁回来第一轮 tick 自然会抓到（超过 12 小时的会按既有宽限规则不再打扰）。 */
+    if (!rt.alertId && !rt.sleeping) {
       checkTodoDue();
       checkMemoDue();
       /* 待办到点时如果正开着列表，顺手刷新一下「还有多久 / 已过期」。
@@ -6541,6 +6542,13 @@
             setSleepPause(false);
           }
         });
+      }
+      /* 开机时电脑就已经锁着屏的话，lock-screen 事件永远不会来（会话从未解锁过），
+         主进程的广播也可能没人收 —— 启动时主动问一次，锁着就立刻进入暂停。 */
+      if (native.getLockState) {
+        try {
+          if (native.getLockState()) { gapPause = false; setSleepPause(true); }
+        } catch (e) { }
       }
     }
 
