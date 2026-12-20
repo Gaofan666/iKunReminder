@@ -9998,7 +9998,8 @@ ipcMain.on('state', (e, s) => {
   if (changed) refreshTrayMenu();
 });
 
-/* --------------------------------------------------- 电源事件（睡眠 / 息屏） */
+/* --------------------------------------------------- 电源事件（睡眠 / 息屏 / 锁屏） */
+let sysLocked = false;   // 轮询兜底维护的锁屏状态（渲染端启动时可主动查一次）
 function bindPowerEvents() {
   const map = {
     'suspend': 'suspend',
@@ -10019,7 +10020,27 @@ function bindPowerEvents() {
       });
     } catch (e) { /* 个别平台不支持就跳过 */ }
   });
+
+  /* 轮询兜底：开机时电脑就处于锁屏的话，lock-screen 事件永远不会发
+     （会话从未「解锁→锁定」过），事件也可能因平台差异丢失。
+     getSystemIdleState 在 Windows 上能直接判出 'locked'，不依赖事件。 */
+  const pollLock = function () {
+    let st = 'unknown';
+    try { st = powerMonitor.getSystemIdleState(60); } catch (e) { }
+    const locked = st === 'locked';
+    if (locked !== sysLocked) {
+      sysLocked = locked;
+      send('power', locked ? 'lock' : 'unlock');
+      if (!locked) {                        // 解锁回来的兜底动作，跟事件路径对齐
+        eyeCareReapply(700);
+        setTimeout(petRaise, 1200);
+      }
+    }
+  };
+  setInterval(pollLock, 15 * 1000);
+  pollLock();                               // 启动立刻查：开机即锁屏的会话第一时间进入暂停
 }
+ipcMain.handle('lock-state', () => sysLocked);   // 渲染端启动时主动问一次（启动初期的广播可能没人收）
 
 /* ============================================================ 软件自动更新
    策略：只检查、只提示。点「下载」才开始下，下完再点「重启并安装」。
