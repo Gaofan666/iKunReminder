@@ -1,50 +1,50 @@
 {
-  "version": "4.8.10",
-  "releaseDate": "2026-12-20T04:03:01.953Z",
-  "notes": "## iKunReminder v4.8.10\n\n### ⏸️ 修复：锁屏期间倒计时照跑、到点照弹（不合理）\n\n以前电脑锁着屏（人不在），休息/喝水倒计时还在走，到点照样弹窗+响音乐。\n有个隐藏坑：**开机时电脑就已经锁着屏**的话，系统的「锁屏事件」永远不会通知到\n软件（锁屏事件只在「解锁→再锁定」时才发），这种情况下暂停逻辑从来没生效过。\n\n本版修复：\n\n- 倒计时在锁屏 / 睡眠 / 息屏期间**全部暂停**，不再依赖单一事件 —— 软件现在\n  每 15 秒主动问一次系统「现在锁屏了吗」，事件丢了、开机即锁屏都能兜住\n- 待办、备忘到点提醒在锁屏期间也**不再弹**（人不在，弹了白弹），\n  解锁回来会补上；超过 12 小时的按既有规则只标过期不再打扰\n- 解锁回来：休息超过 5 分钟自动算「休息过了」，休息计时重新开始（原有行为保留）\n\n### 📥 升级\n\n- 从 v4.7.13 及以上：应用内「检查更新」走增量\n- 新装：下载下面的安装包分卷\n",
-  "size": 128077405,
-  "sha512": "kzEJylEm6TpgczRbJWzSzL048Uy5vCfJtJ5LM+NdVVSgCW0Qc8VGE+ncfKragM/5lGhYf73KOGcXqboYmQB8hg==",
+  "version": "4.8.11",
+  "releaseDate": "2026-12-25T02:31:33.508Z",
+  "notes": "## iKunReminder v4.8.11\n\n### 🐛 修复：v4.8.10 倒计时冻住不转（紧急）\n\nv4.8.10 加「开机即锁屏也要暂停倒计时」的检查时写错了一处：\n启动时问主进程「现在锁屏吗」拿到的是异步结果（Promise），代码却当成了\n真值判断 —— 结果**每次启动都误判为锁屏中**，倒计时永远停在满格不动。\n\n v4.8.10 的锁屏暂停逻辑本身是对的（真实锁屏/睡眠仍会正常暂停），\n本版只修这个启动误判。升级后倒计时恢复正常走动。\n\n### 📥 升级\n\n- 从 v4.7.13 及以上：应用内「检查更新」走增量\n- 新装：下载下面的安装包分卷\n",
+  "size": 128077287,
+  "sha512": "k22yl1tMQAx2YbYmn1T3BVKoKXt2I1EtCIlvIoSWuNYX5xo4zQlQnIYHJzcLqfXmsFj/nqv63FUvySS7iRnvrA==",
   "parts": [
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.10/iKunReminder-setup-v4.8.10.exe.part1",
-      "size": 25615481,
-      "sha512": "ZXMUaNpPpjPyGXji5jbVfUDBR0wcpRVuf5acQR6GKHAGTLoVTJ8XuyahARaKlPVDFE/0o4NvZgig+bhigSfycw==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.11/iKunReminder-setup-v4.8.11.exe.part1",
+      "size": 25615458,
+      "sha512": "1dwgGGzpMI4mKIGt7DR9NASWSjLs4t+ZpJLLV9aY9mmSvzfRv0WC0lyIDlj363/PLx9PNTjSXA/BiNeuM5z7lg==",
       "index": 1
     },
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.10/iKunReminder-setup-v4.8.10.exe.part2",
-      "size": 25615481,
-      "sha512": "U2EMSUg4yvae1JzKWKF4O3em0X4UQ2v9Ldj/bTZWoDL0cLr+zZ9FVA/MgBseflwQKxwg/l+riz8YNzmCn8Gn7w==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.11/iKunReminder-setup-v4.8.11.exe.part2",
+      "size": 25615458,
+      "sha512": "XxfgA+SrvEpibKRDo2yiE0zZkfjfn7uihQlMq4nxNTN1910vsKQpJ95ADiMsMKgOGg46OObxc4RtzETWuZBKZQ==",
       "index": 2
     },
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.10/iKunReminder-setup-v4.8.10.exe.part3",
-      "size": 25615481,
-      "sha512": "y5eNiZlM93N5NdS0NQTd0SETGNXy0yBEaD8Hv0am92cbNK/gO7WsFgfCxZTHnm2N9PFEjhekwpyYygsaD3LgzQ==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.11/iKunReminder-setup-v4.8.11.exe.part3",
+      "size": 25615458,
+      "sha512": "rsfYDYHjom6qOnRVez+KM8ceE2JMYvNsJMsmM0qCqy/dmPNalD4uAQkfm9ew1eUBVSkvatZQPBmqf3lKDVOGjw==",
       "index": 3
     },
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.10/iKunReminder-setup-v4.8.10.exe.part4",
-      "size": 25615481,
-      "sha512": "+XQRHkvr6ULJKaWNg+pvFk9RVSuTUGNpFmj1b4u3W10PWS6/YSqpSbrsydmkzqHig1igcsXYwmRyjVpsO+u5sw==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.11/iKunReminder-setup-v4.8.11.exe.part4",
+      "size": 25615458,
+      "sha512": "CQOq9Ic7fBozKlyquOdvDFz9afYlZQTMbjeuN66mCiF0dyi4RFJqovIPOuOm2rnnqiIoexMSv46o0OeBTpc/NA==",
       "index": 4
     },
     {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.10/iKunReminder-setup-v4.8.10.exe.part5",
-      "size": 25615481,
-      "sha512": "5+MICjqF8/TB1cV/Z5w98iyEi09JnGYBlg38CYZulzA37c7/C+lRc7z+ismTg3GM/rWtBX3mS1YWamYkpagkuw==",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.11/iKunReminder-setup-v4.8.11.exe.part5",
+      "size": 25615455,
+      "sha512": "Z3MN1Z0pLlw21G3BklTlsfkNLBBVAmjtkGYttb8BTloWl70k7XGxGL1mUiVjZRGqsWz1lzPmnKP3aTtZqwiVKg==",
       "index": 5
     }
   ],
   "asar": {
-    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.10/iKunReminder-v4.8.10-asar-update.asar",
-    "size": 14303669,
-    "sha256": "0f97f598404e95231375df5968f6d77a91678313bad48889c8ae95b13334938f",
+    "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.11/iKunReminder-v4.8.11-asar-update.asar",
+    "size": 14303944,
+    "sha256": "2ece37b0fc9740566ea5f9dbd5a0f0d2f7c4240db3ab549b8b325896e7a23e46",
     "runtime": "44.3.0",
     "unpacked": {
-      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.10/iKunReminder-v4.8.10-asar-unpacked.zip",
+      "url": "https://gitee.com/gaofan666/iKunReminder/releases/download/v4.8.11/iKunReminder-v4.8.11-asar-unpacked.zip",
       "size": 462136,
-      "sha256": "a4324d9226dc26e3d9fee3a1ad092e1ff42df41f3bece63171a745f4358dd2cd"
+      "sha256": "03ac6fbc8cc7aa66c3e6d4abe2b8ef8b34b4aa8c482c051947dec3e491c86a4f"
     }
   }
 }
