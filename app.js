@@ -6544,10 +6544,14 @@
         });
       }
       /* 开机时电脑就已经锁着屏的话，lock-screen 事件永远不会来（会话从未解锁过），
-         主进程的广播也可能没人收 —— 启动时主动问一次，锁着就立刻进入暂停。 */
+         主进程的广播也可能没人收 —— 启动时主动问一次，锁着就立刻进入暂停。
+         注意 getLockState 是 invoke 的 Promise，必须 await 真值；
+         v4.8.10 曾直接判 Promise（永真），导致每次启动都误入睡眠暂停，倒计时冻死。 */
       if (native.getLockState) {
         try {
-          if (native.getLockState()) { gapPause = false; setSleepPause(true); }
+          native.getLockState().then(function (locked) {
+            if (locked) { gapPause = false; setSleepPause(true); }
+          }).catch(function () { });
         } catch (e) { }
       }
     }
